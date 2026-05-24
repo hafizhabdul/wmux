@@ -6,5 +6,9 @@
  * store hasn't loaded yet OR when the user hasn't set anything.
  */
 
-/** Hard-coded fallback when no settings.defaultCwd and no home dir available. */
-export const FALLBACK_CWD: string | undefined = undefined;
+/**
+ * Fallback cwd for new tabs when the user hasn't set settings.defaultCwd.
+ * Override per-machine in Settings → Behavior → Default working directory.
+ * Set to `undefined` to let the shell pick its own start dir (home).
+ */
+export const FALLBACK_CWD: string | undefined = "D:\\HAFIZH_MIGRASI\\KODING HAFIZH";

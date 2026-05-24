@@ -21,6 +21,7 @@ import { useBrowserStore } from "@/stores/browserStore";
 import { useSettingsStore } from "@/stores/settingsStore";
 import { useQuery } from "@tanstack/react-query";
 import { listShells, openDataDir } from "@/lib/tauri";
+import { FALLBACK_CWD } from "@/lib/defaults";
 import { openPath } from "@tauri-apps/plugin-opener";
 
 export function CommandPalette() {
@@ -125,7 +126,7 @@ export function CommandPalette() {
                 onSelect={() =>
                   runAndClose(() => {
                     const userCwd = useSettingsStore.getState().defaultCwd;
-                    addTab(shell, userCwd ?? undefined);
+                    addTab(shell, userCwd ?? FALLBACK_CWD ?? undefined);
                   })
                 }
               />

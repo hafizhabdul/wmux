@@ -20,6 +20,7 @@ import {
 } from "@/lib/tauri";
 import { useTerminalStore, type Tab, type TabGroup, type Workspace } from "@/stores/terminalStore";
 import { useSettingsStore } from "@/stores/settingsStore";
+import { FALLBACK_CWD } from "@/lib/defaults";
 import { leafNode } from "@/lib/paneTree";
 import { listen } from "@tauri-apps/api/event";
 import {
@@ -271,7 +272,7 @@ export default function App() {
     );
     if (!wsHasGroup && shells[0]) {
       const userCwd = useSettingsStore.getState().defaultCwd;
-      addTab(shells[0], userCwd ?? home?.path ?? undefined);
+      addTab(shells[0], userCwd ?? FALLBACK_CWD ?? home?.path ?? undefined);
     }
   }, [hydrated, shells, tabGroups, activeWorkspaceId, addTab, home?.path]);
 
@@ -366,9 +367,14 @@ export default function App() {
     return collectLeafUiIds(group.root).includes(activeUiId);
   };
 
+  // Render EVERY tabGroup across ALL workspaces, keeping each mounted so its
+  // PTYs (and live Claude sessions) survive workspace + tab switches. Only the
+  // active group of the active workspace is visible; the rest are display:none.
+  // Unmounting (the old activeGroups-only approach) triggered Terminal cleanup →
+  // killPty → destroyed sessions when switching away and back.
   const renderTerminalArea = () => (
     <section className="relative h-full w-full overflow-hidden">
-      {activeGroups.length === 0 ? (
+      {activeGroups.length === 0 && (
         <div className="flex h-full items-center justify-center font-mono text-sm text-muted-foreground">
           {!hydrated
             ? "Restoring tabs..."
@@ -378,22 +384,19 @@ export default function App() {
                 ? "No shells found"
                 : "No active tab"}
         </div>
-      ) : (
-        activeGroups.map((group) => {
-          const isActive = isGroupActive(group);
-          return (
-            <div
-              key={group.id}
-              className={cn(
-                "absolute inset-0",
-                isActive ? "block" : "hidden",
-              )}
-            >
-              <PaneTree node={group.root} active={isActive} />
-            </div>
-          );
-        })
       )}
+      {tabGroups.map((group) => {
+        const inActiveWs = group.workspaceId === activeWorkspaceId;
+        const isActive = inActiveWs && isGroupActive(group);
+        return (
+          <div
+            key={group.id}
+            className={cn("absolute inset-0", isActive ? "block" : "hidden")}
+          >
+            <PaneTree node={group.root} active={isActive} />
+          </div>
+        );
+      })}
     </section>
   );
 
