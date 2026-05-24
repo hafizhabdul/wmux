@@ -1,0 +1,37 @@
+[package]
+name = "wmux"
+version = "0.1.0"
+description = "Windows-native multi-pane terminal for AI agents"
+authors = ["Hafizh"]
+edition = "2021"
+
+[lib]
+name = "wmux_lib"
+crate-type = ["staticlib", "cdylib", "rlib"]
+
+[build-dependencies]
+tauri-build = { version = "2", features = [] }
+
+[dependencies]
+tauri = { version = "2", features = [] }
+tauri-plugin-opener = "2"
+serde = { version = "1", features = ["derive"] }
+serde_json = "1"
+
+# wmux additions
+tokio = { version = "1", features = ["full"] }
+anyhow = "1"
+conpty = "0.7.0"
+parking_lot = "0.12"
+dashmap = "6"
+uuid = { version = "1", features = ["v4"] }
+tracing = "0.1"
+tracing-subscriber = { version = "0.3", features = ["env-filter"] }
+notify = "8.2.0"
+
+[profile.release]
+codegen-units = 1
+lto = true
+opt-level = "s"
+panic = "abort"
+strip = true
