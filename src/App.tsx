@@ -10,6 +10,7 @@ import { MailboxPanel } from "@/components/mailbox/MailboxPanel";
 import { CostDetailModal } from "@/components/cost/CostWidget";
 import { SettingsDialog } from "@/components/settings/SettingsDialog";
 import { SshConnectDialog } from "@/components/ssh/SshConnectDialog";
+import { ShortcutsHelp } from "@/components/help/ShortcutsHelp";
 import {
   listShells,
   getHomeDir,
@@ -44,6 +45,7 @@ export default function App() {
   const [costOpen, setCostOpen] = useState(false);
   const [settingsOpen, setSettingsOpen] = useState(false);
   const [sshOpen, setSshOpen] = useState(false);
+  const [helpOpen, setHelpOpen] = useState(false);
 
   const { data: shells } = useQuery({
     queryKey: ["shells"],
@@ -319,22 +321,34 @@ export default function App() {
         setSettingsOpen((v) => !v);
         return;
       }
+
+      // Ctrl+? (or Ctrl+/) — open keyboard shortcuts cheatsheet.
+      // "?" requires Shift+/ on most layouts so we accept either.
+      if (e.ctrlKey && (e.key === "?" || e.key === "/")) {
+        e.preventDefault();
+        e.stopPropagation();
+        setHelpOpen((v) => !v);
+        return;
+      }
     };
     const onOpenMailbox = () => setMailboxOpen(true);
     const onOpenCost = () => setCostOpen(true);
     const onOpenSettings = () => setSettingsOpen(true);
     const onOpenSsh = () => setSshOpen(true);
+    const onOpenHelp = () => setHelpOpen(true);
     window.addEventListener("keydown", onKey, { capture: true });
     window.addEventListener("wmux:open-mailbox", onOpenMailbox);
     window.addEventListener("wmux:open-cost", onOpenCost);
     window.addEventListener("wmux:open-settings", onOpenSettings);
     window.addEventListener("wmux:open-ssh", onOpenSsh);
+    window.addEventListener("wmux:open-help", onOpenHelp);
     return () => {
       window.removeEventListener("keydown", onKey, { capture: true });
       window.removeEventListener("wmux:open-mailbox", onOpenMailbox);
       window.removeEventListener("wmux:open-cost", onOpenCost);
       window.removeEventListener("wmux:open-settings", onOpenSettings);
       window.removeEventListener("wmux:open-ssh", onOpenSsh);
+      window.removeEventListener("wmux:open-help", onOpenHelp);
     };
   }, []);
 
@@ -401,6 +415,10 @@ export default function App() {
       <SshConnectDialog
         open={sshOpen}
         onClose={() => setSshOpen(false)}
+      />
+      <ShortcutsHelp
+        open={helpOpen}
+        onClose={() => setHelpOpen(false)}
       />
       <Sidebar />
       <div className="flex-1 overflow-hidden">

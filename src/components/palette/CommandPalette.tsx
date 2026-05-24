@@ -14,6 +14,7 @@ import {
   Settings as SettingsIcon,
   DollarSign,
   Server,
+  Keyboard,
 } from "lucide-react";
 import { useTerminalStore } from "@/stores/terminalStore";
 import { useBrowserStore } from "@/stores/browserStore";
@@ -269,6 +270,17 @@ export function CommandPalette() {
               onSelect={() =>
                 runAndClose(() => {
                   window.dispatchEvent(new CustomEvent("wmux:open-settings"));
+                })
+              }
+            />
+            <PaletteItem
+              value="show keyboard shortcuts help"
+              icon={<Keyboard className="size-3.5" />}
+              label="Show keyboard shortcuts"
+              shortcut="Ctrl+?"
+              onSelect={() =>
+                runAndClose(() => {
+                  window.dispatchEvent(new CustomEvent("wmux:open-help"));
                 })
               }
             />

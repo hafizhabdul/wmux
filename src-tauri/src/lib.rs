@@ -44,6 +44,9 @@ pub fn run() {
         }))
         .plugin(tauri_plugin_opener::init())
         .plugin(tauri_plugin_notification::init())
+        // Persists window size/position to %APPDATA%\{identifier}\.window-state
+        // and restores on next launch.
+        .plugin(tauri_plugin_window_state::Builder::default().build())
         .manage(AppState::default())
         .setup(|app| {
             tray::create_tray(app.handle())?;
