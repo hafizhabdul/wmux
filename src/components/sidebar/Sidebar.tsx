@@ -10,8 +10,8 @@ import {
 } from "lucide-react";
 import * as ContextMenu from "@radix-ui/react-context-menu";
 import { useTerminalStore } from "@/stores/terminalStore";
+import { useSettingsStore } from "@/stores/settingsStore";
 import { listShells, getHomeDir, type ShellInfo } from "@/lib/tauri";
-import { DEFAULT_TAB_CWD } from "@/lib/defaults";
 import { useQuery } from "@tanstack/react-query";
 import { TabItem } from "./TabItem";
 import { cn } from "@/lib/utils";
@@ -59,7 +59,8 @@ export function Sidebar() {
     return () => document.removeEventListener("mousedown", onClick);
   }, [shellMenuOpen]);
 
-  const defaultCwd = DEFAULT_TAB_CWD ?? home?.path;
+  const userCwd = useSettingsStore((s) => s.defaultCwd);
+  const defaultCwd = userCwd ?? home?.path ?? undefined;
 
   const handleNewTab = (shell: ShellInfo) => {
     addTab(shell, defaultCwd);

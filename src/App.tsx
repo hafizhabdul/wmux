@@ -17,9 +17,18 @@ import {
   saveState,
   type AppPersistedState,
 } from "@/lib/tauri";
-import { DEFAULT_TAB_CWD } from "@/lib/defaults";
 import { useTerminalStore, type Tab, type TabGroup, type Workspace } from "@/stores/terminalStore";
+import { useSettingsStore } from "@/stores/settingsStore";
 import { leafNode } from "@/lib/paneTree";
+import { listen } from "@tauri-apps/api/event";
+import {
+  sendNotification,
+  isPermissionGranted,
+  requestPermission,
+  type Options as NotificationOptions,
+} from "@tauri-apps/plugin-notification";
+import type { MentionEvent } from "@/lib/tauri";
+import { setMentionKeywords } from "@/lib/tauri";
 import { useBrowserStore } from "@/stores/browserStore";
 import { useQuery } from "@tanstack/react-query";
 import { cn } from "@/lib/utils";
@@ -205,7 +214,53 @@ export default function App() {
     };
   }, [hydrated]);
 
-  // Auto-spawn first tab in active workspace if none after hydration
+  // Load settings on boot + push mention keywords to backend whenever they change.
+  useEffect(() => {
+    useSettingsStore.getState().load();
+    const unsub = useSettingsStore.subscribe((state, prev) => {
+      if (state.mentionKeywords !== prev.mentionKeywords) {
+        setMentionKeywords(state.mentionKeywords).catch(console.error);
+      }
+    });
+    return () => unsub();
+  }, []);
+
+  // Subscribe to backend `mention` events → OS notification + focus tab on click.
+  useEffect(() => {
+    let unlisten: (() => void) | undefined;
+    (async () => {
+      // Request notification permission (no-op on Windows where it's auto-granted)
+      try {
+        let granted = await isPermissionGranted();
+        if (!granted) granted = (await requestPermission()) === "granted";
+        if (!granted) return;
+      } catch (e) {
+        console.error("notification permission failed", e);
+      }
+      unlisten = await listen<MentionEvent>("mention", (event) => {
+        const { tabId, keyword, snippet } = event.payload;
+        const opts: NotificationOptions = {
+          title: `wmux: matched "${keyword}"`,
+          body: snippet,
+        };
+        try {
+          sendNotification(opts);
+        } catch (e) {
+          console.error("sendNotification failed", e);
+        }
+        // Try to focus the tab in UI
+        try {
+          useTerminalStore.getState().setActiveTab(tabId);
+        } catch {}
+      });
+    })();
+    return () => {
+      unlisten?.();
+    };
+  }, []);
+
+  // Auto-spawn first tab in active workspace if none after hydration.
+  // Default cwd: user setting > USERPROFILE > undefined (shell picks its own).
   useEffect(() => {
     if (!hydrated) return;
     if (!shells || shells.length === 0) return;
@@ -213,7 +268,8 @@ export default function App() {
       (g) => g.workspaceId === activeWorkspaceId,
     );
     if (!wsHasGroup && shells[0]) {
-      addTab(shells[0], DEFAULT_TAB_CWD ?? home?.path);
+      const userCwd = useSettingsStore.getState().defaultCwd;
+      addTab(shells[0], userCwd ?? home?.path ?? undefined);
     }
   }, [hydrated, shells, tabGroups, activeWorkspaceId, addTab, home?.path]);
 

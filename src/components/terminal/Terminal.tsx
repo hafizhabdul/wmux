@@ -25,35 +25,13 @@ import {
 import { cn } from "@/lib/utils";
 import { useTerminalStore } from "@/stores/terminalStore";
 import { useBrowserStore } from "@/stores/browserStore";
+import { useSettingsStore } from "@/stores/settingsStore";
 import { CwdDetector } from "@/lib/cwdDetection";
+import { getTheme } from "@/lib/themes";
 import { openUrl } from "@tauri-apps/plugin-opener";
 
 const ENCODER = new TextEncoder();
 const DECODER = new TextDecoder();
-
-const XTERM_THEME = {
-  background: "#0a0a0a",
-  foreground: "#f4f4f5",
-  cursor: "#f4f4f5",
-  cursorAccent: "#0a0a0a",
-  selectionBackground: "#3f3f46",
-  black: "#000000",
-  red: "#ef4444",
-  green: "#22c55e",
-  yellow: "#eab308",
-  blue: "#3b82f6",
-  magenta: "#a855f7",
-  cyan: "#06b6d4",
-  white: "#d4d4d8",
-  brightBlack: "#52525b",
-  brightRed: "#f87171",
-  brightGreen: "#4ade80",
-  brightYellow: "#facc15",
-  brightBlue: "#60a5fa",
-  brightMagenta: "#c084fc",
-  brightCyan: "#22d3ee",
-  brightWhite: "#fafafa",
-};
 
 interface TerminalProps {
   uiId: string;
@@ -85,6 +63,12 @@ export function Terminal({
     (s) => s.tabs.find((t) => t.uiId === uiId)?.agentState ?? null,
   );
 
+  // Live settings — Terminal subscribes and re-applies xterm options
+  // whenever fontSize / scrollback / theme changes in Settings UI.
+  const fontSize = useSettingsStore((s) => s.fontSize);
+  const scrollbackLines = useSettingsStore((s) => s.scrollback);
+  const themeName = useSettingsStore((s) => s.themeName);
+
   // Mount once
   useEffect(() => {
     const container = containerRef.current;
@@ -97,12 +81,12 @@ export function Terminal({
       try {
         const xterm = new XTerm({
           fontFamily: '"JetBrains Mono", Consolas, "Courier New", monospace',
-          fontSize: 13,
+          fontSize: useSettingsStore.getState().fontSize,
           lineHeight: 1.2,
-          theme: XTERM_THEME,
+          theme: getTheme(useSettingsStore.getState().themeName),
           cursorBlink: true,
           cursorStyle: "bar",
-          scrollback: 2000,
+          scrollback: useSettingsStore.getState().scrollback,
           allowProposedApi: true,
           convertEol: false,
         });
@@ -237,6 +221,54 @@ export function Terminal({
     };
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
+
+  // Live-apply settings: font size, scrollback, theme.
+  // xterm exposes `.options` setter that triggers an internal refresh.
+  useEffect(() => {
+    const term = xtermRef.current;
+    const fit = fitRef.current;
+    if (!term) return;
+    try {
+      term.options.fontSize = fontSize;
+      // Refit so cell grid matches new metric.
+      const container = containerRef.current;
+      if (
+        fit &&
+        container &&
+        container.offsetWidth > 0 &&
+        container.offsetHeight > 0
+      ) {
+        fit.fit();
+        if (tabIdRef.current) {
+          resizePty(tabIdRef.current, term.rows, term.cols).catch(
+            console.error,
+          );
+        }
+      }
+    } catch (e) {
+      console.error("apply fontSize failed", e);
+    }
+  }, [fontSize]);
+
+  useEffect(() => {
+    const term = xtermRef.current;
+    if (!term) return;
+    try {
+      term.options.scrollback = scrollbackLines;
+    } catch (e) {
+      console.error("apply scrollback failed", e);
+    }
+  }, [scrollbackLines]);
+
+  useEffect(() => {
+    const term = xtermRef.current;
+    if (!term) return;
+    try {
+      term.options.theme = getTheme(themeName);
+    } catch (e) {
+      console.error("apply theme failed", e);
+    }
+  }, [themeName]);
 
   // When becoming active, re-fit + focus
   useEffect(() => {

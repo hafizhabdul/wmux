@@ -45,8 +45,16 @@ pub struct Settings {
     pub default_cwd: Option<String>,
     pub font_size: u16,
     pub scrollback: u32,
-    /// Custom regex patterns that elevate notification when matched in agent output.
+    /// Custom regex/literal patterns that fire OS notifications when matched
+    /// in any pane's output.
     pub mention_keywords: Vec<String>,
+    /// xterm theme preset id (see src/lib/themes.ts).
+    #[serde(default = "default_theme")]
+    pub theme_name: String,
+}
+
+fn default_theme() -> String {
+    "wmux-default".to_string()
 }
 
 impl Default for Settings {
@@ -56,6 +64,7 @@ impl Default for Settings {
             font_size: 13,
             scrollback: 2000,
             mention_keywords: vec![],
+            theme_name: default_theme(),
         }
     }
 }

@@ -2,6 +2,7 @@ pub mod agent;
 pub mod commands;
 pub mod cost;
 pub mod mailbox;
+pub mod mention;
 pub mod metadata;
 pub mod persistence;
 pub mod pty;
@@ -9,6 +10,7 @@ pub mod ssh;
 pub mod tray;
 
 use dashmap::DashMap;
+use mention::MentionWatcher;
 use pty::PtySession;
 use std::sync::atomic::AtomicBool;
 use std::sync::Arc;
@@ -17,6 +19,7 @@ use std::sync::Arc;
 pub struct AppState {
     pub sessions: Arc<DashMap<String, Arc<PtySession>>>,
     pub agent_stops: Arc<DashMap<String, Arc<AtomicBool>>>,
+    pub mention_watcher: Arc<MentionWatcher>,
 }
 
 #[cfg_attr(mobile, tauri::mobile_entry_point)]
@@ -40,6 +43,7 @@ pub fn run() {
             }
         }))
         .plugin(tauri_plugin_opener::init())
+        .plugin(tauri_plugin_notification::init())
         .manage(AppState::default())
         .setup(|app| {
             tray::create_tray(app.handle())?;
@@ -89,6 +93,7 @@ pub fn run() {
             cost::get_cost_sessions,
             ssh::ssh_list_config_hosts,
             ssh::ssh_check_available,
+            mention::set_mention_keywords,
         ])
         .run(tauri::generate_context!())
         .expect("error while running tauri application");

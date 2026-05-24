@@ -1,14 +1,10 @@
 import { useEffect, useState } from "react";
-import { useQuery, useQueryClient } from "@tanstack/react-query";
-import { Settings as SettingsIcon, X, Save, FolderOpen } from "lucide-react";
-import {
-  loadSettings,
-  openDataDir,
-  saveSettings,
-  type Settings,
-} from "@/lib/tauri";
+import { Settings as SettingsIcon, X, Save, FolderOpen, Palette } from "lucide-react";
+import { openDataDir, type Settings } from "@/lib/tauri";
 import { openPath } from "@tauri-apps/plugin-opener";
 import { cn } from "@/lib/utils";
+import { useSettingsStore } from "@/stores/settingsStore";
+import { THEMES } from "@/lib/themes";
 
 interface SettingsDialogProps {
   open: boolean;
@@ -18,24 +14,30 @@ interface SettingsDialogProps {
 type Section = "appearance" | "behavior" | "mailbox" | "advanced";
 
 export function SettingsDialog({ open, onClose }: SettingsDialogProps) {
-  const qc = useQueryClient();
   const [section, setSection] = useState<Section>("appearance");
   const [draft, setDraft] = useState<Settings | null>(null);
   const [dirty, setDirty] = useState(false);
   const [saving, setSaving] = useState(false);
 
-  const { data: current } = useQuery({
-    queryKey: ["settings"],
-    queryFn: loadSettings,
-    staleTime: Infinity,
-    enabled: open,
-  });
+  // Use primitive selectors to avoid Zustand re-render loop from object literals.
+  const defaultCwd = useSettingsStore((s) => s.defaultCwd);
+  const fontSize = useSettingsStore((s) => s.fontSize);
+  const scrollback = useSettingsStore((s) => s.scrollback);
+  const mentionKeywords = useSettingsStore((s) => s.mentionKeywords);
+  const themeName = useSettingsStore((s) => s.themeName);
+  const storeUpdate = useSettingsStore((s) => s.update);
 
   useEffect(() => {
-    if (open && current && !draft) {
-      setDraft(current);
+    if (open && !draft) {
+      setDraft({
+        defaultCwd,
+        fontSize,
+        scrollback,
+        mentionKeywords,
+        themeName,
+      });
     }
-  }, [open, current, draft]);
+  }, [open, draft, defaultCwd, fontSize, scrollback, mentionKeywords, themeName]);
 
   useEffect(() => {
     if (!open) {
@@ -65,8 +67,7 @@ export function SettingsDialog({ open, onClose }: SettingsDialogProps) {
     if (!draft) return;
     setSaving(true);
     try {
-      await saveSettings(draft);
-      qc.invalidateQueries({ queryKey: ["settings"] });
+      await storeUpdate(draft);
       setDirty(false);
     } catch (e) {
       console.error("save settings failed", e);
@@ -150,8 +151,31 @@ export function SettingsDialog({ open, onClose }: SettingsDialogProps) {
             {section === "appearance" && (
               <div className="flex flex-col gap-4">
                 <Field
+                  label="Theme"
+                  hint="Terminal color scheme. Applies live to all panes."
+                  icon={<Palette className="size-3" />}
+                >
+                  <select
+                    value={draft.themeName}
+                    onChange={(e) => update("themeName", e.target.value)}
+                    className="w-56 rounded bg-secondary px-2 py-1.5 font-mono text-xs outline-none focus:ring-1 focus:ring-primary"
+                  >
+                    {THEMES.map((t) => (
+                      <option key={t.id} value={t.id}>
+                        {t.label}
+                      </option>
+                    ))}
+                  </select>
+                </Field>
+                <Field
+                  label="Theme preview"
+                  hint="Each color shows how that ANSI slot will render."
+                >
+                  <ThemePreview themeId={draft.themeName} />
+                </Field>
+                <Field
                   label="Font size"
-                  hint="Terminal font size in pixels. Applies to new tabs."
+                  hint="Terminal font size in pixels. Applies live to all panes."
                 >
                   <input
                     type="number"
@@ -206,7 +230,7 @@ export function SettingsDialog({ open, onClose }: SettingsDialogProps) {
               <div className="flex flex-col gap-4">
                 <Field
                   label="Mention keywords"
-                  hint="Comma-separated regex patterns. (For future mention-me feature.)"
+                  hint="Comma-separated patterns. When matched in ANY pane's output, fires an OS toast notification + brings the matching tab to focus on click. Each entry is treated as a case-insensitive regex; invalid regex falls back to literal. Throttled 1 toast per tab per 5s."
                 >
                   <input
                     type="text"
@@ -220,7 +244,7 @@ export function SettingsDialog({ open, onClose }: SettingsDialogProps) {
                           .filter(Boolean),
                       )
                     }
-                    placeholder="@hafizh, URGENT, ATTENTION"
+                    placeholder="@hafizh, URGENT, BUILD FAILED, ATTENTION"
                     className="w-full rounded bg-secondary px-2 py-1 font-mono text-xs outline-none focus:ring-1 focus:ring-primary"
                   />
                 </Field>
@@ -286,21 +310,74 @@ export function SettingsDialog({ open, onClose }: SettingsDialogProps) {
 function Field({
   label,
   hint,
+  icon,
   children,
 }: {
   label: string;
   hint?: string;
+  icon?: React.ReactNode;
   children: React.ReactNode;
 }) {
   return (
     <div className="flex flex-col gap-1.5">
-      <label className="font-mono text-xs text-foreground">{label}</label>
+      <label className="flex items-center gap-1.5 font-mono text-xs text-foreground">
+        {icon && <span className="text-muted-foreground">{icon}</span>}
+        {label}
+      </label>
       <div>{children}</div>
       {hint && (
         <p className="font-mono text-[10px] text-muted-foreground/70">
           {hint}
         </p>
       )}
+    </div>
+  );
+}
+
+function ThemePreview({ themeId }: { themeId: string }) {
+  const t = THEMES.find((x) => x.id === themeId)?.theme;
+  if (!t) return null;
+  const slots: Array<[string, string | undefined]> = [
+    ["bg", t.background],
+    ["fg", t.foreground],
+    ["red", t.red],
+    ["green", t.green],
+    ["yellow", t.yellow],
+    ["blue", t.blue],
+    ["magenta", t.magenta],
+    ["cyan", t.cyan],
+    ["br-blue", t.brightBlue],
+    ["br-green", t.brightGreen],
+  ];
+  return (
+    <div
+      className="rounded border border-border p-3 font-mono text-[11px]"
+      style={{ background: t.background, color: t.foreground }}
+    >
+      <div className="mb-2">
+        <span style={{ color: t.green }}>$ </span>
+        <span style={{ color: t.blue }}>echo </span>
+        <span style={{ color: t.yellow }}>"hello, wmux"</span>
+        <br />
+        <span style={{ color: t.foreground }}>hello, wmux</span>
+      </div>
+      <div className="flex flex-wrap gap-1">
+        {slots.map(([name, color]) => (
+          <span
+            key={name}
+            className="inline-flex items-center gap-1 rounded px-1.5 py-0.5"
+            style={{
+              background: color,
+              color: name === "bg" ? t.foreground : t.background,
+              border: name === "bg" ? `1px solid ${t.foreground}` : "none",
+              fontSize: "10px",
+            }}
+            title={`${name}: ${color}`}
+          >
+            {name}
+          </span>
+        ))}
+      </div>
     </div>
   );
 }

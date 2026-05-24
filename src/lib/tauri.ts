@@ -148,6 +148,7 @@ export interface Settings {
   fontSize: number;
   scrollback: number;
   mentionKeywords: string[];
+  themeName: string;
 }
 
 export async function loadSettings(): Promise<Settings> {
@@ -252,6 +253,18 @@ export async function sshListConfigHosts(): Promise<SshConfigEntry[]> {
 
 export async function sshCheckAvailable(): Promise<boolean> {
   return invoke<boolean>("ssh_check_available");
+}
+
+// ---- Mention-me ----
+
+export interface MentionEvent {
+  tabId: string;
+  keyword: string;
+  snippet: string;
+}
+
+export async function setMentionKeywords(keywords: string[]): Promise<void> {
+  return invoke<void>("set_mention_keywords", { keywords });
 }
 
 export interface SshConnectionOpts {

@@ -3,7 +3,7 @@ use crate::AppState;
 use serde::{Deserialize, Serialize};
 use std::sync::Arc;
 use tauri::ipc::Channel;
-use tauri::State;
+use tauri::{AppHandle, State};
 use tracing::{info, warn};
 use uuid::Uuid;
 
@@ -28,6 +28,7 @@ pub enum PtyEvent {
 
 #[tauri::command]
 pub async fn spawn_pty(
+    app: AppHandle,
     state: State<'_, AppState>,
     args: SpawnPtyArgs,
     on_event: Channel<PtyEvent>,
@@ -52,9 +53,12 @@ pub async fn spawn_pty(
     state.sessions.insert(tab_id.clone(), session.clone());
 
     let sessions = state.sessions.clone();
+    let watcher = state.mention_watcher.clone();
     let tid = tab_id.clone();
     tokio::spawn(async move {
         while let Some(chunk) = output_rx.recv().await {
+            // Scan output for mention keywords; throttled to 1/5s per tab.
+            crate::mention::emit_mention(&app, &watcher, &tid, &chunk);
             if on_event.send(PtyEvent::Output(chunk)).is_err() {
                 warn!(tab_id = %tid, "channel send failed, stopping forwarder");
                 break;
