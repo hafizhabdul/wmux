@@ -15,6 +15,7 @@ import { useQuery } from "@tanstack/react-query";
 import { TabItem } from "./TabItem";
 import { cn } from "@/lib/utils";
 import { collectLeafUiIds, countLeaves } from "@/lib/paneTree";
+import { CostWidgetCompact } from "@/components/cost/CostWidget";
 
 export function Sidebar() {
   const workspaces = useTerminalStore((s) => s.workspaces);
@@ -248,6 +249,13 @@ export function Sidebar() {
         )}
       </nav>
 
+      <div className="border-t border-border">
+        <CostWidgetCompact
+          onClick={() => {
+            window.dispatchEvent(new CustomEvent("wmux:open-cost"));
+          }}
+        />
+      </div>
       <footer className="border-t border-border px-2 py-1.5 font-mono text-[10px] text-muted-foreground/60">
         wmux v0.1.0 · {workspaces.length} workspace
         {workspaces.length === 1 ? "" : "s"}

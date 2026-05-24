@@ -161,3 +161,77 @@ export async function saveSettings(settings: Settings): Promise<void> {
 export async function openDataDir(): Promise<string> {
   return invoke<string>("open_data_dir");
 }
+
+// ---- Mailbox (cross-tab/cross-agent communication) ----
+
+export interface MailboxMessage {
+  timestampMs: number;
+  sender: string;
+  message: string;
+  sessionId?: number;
+  kind?: string;
+}
+
+export async function mailboxSend(
+  channel: string,
+  message: string,
+  opts?: { sender?: string; kind?: string },
+): Promise<void> {
+  return invoke<void>("mailbox_send", {
+    args: { channel, message, sender: opts?.sender, kind: opts?.kind },
+  });
+}
+
+export async function mailboxListChannels(): Promise<string[]> {
+  return invoke<string[]>("mailbox_list_channels");
+}
+
+export async function mailboxHistory(
+  channel: string,
+  limit = 100,
+): Promise<MailboxMessage[]> {
+  return invoke<MailboxMessage[]>("mailbox_history", { channel, limit });
+}
+
+export async function mailboxClear(channel: string): Promise<void> {
+  return invoke<void>("mailbox_clear", { channel });
+}
+
+export async function mailboxHelperPowershell(): Promise<string> {
+  return invoke<string>("mailbox_helper_powershell");
+}
+
+export async function mailboxHelperBash(): Promise<string> {
+  return invoke<string>("mailbox_helper_bash");
+}
+
+// ---- Cost tracker ----
+
+export interface CostSummary {
+  inputTokens: number;
+  outputTokens: number;
+  cacheReadTokens: number;
+  cacheCreationTokens: number;
+  estimatedUsd: number;
+  sessionCount: number;
+  turnCount: number;
+}
+
+export interface SessionCost {
+  project: string;
+  sessionId: string;
+  lastModifiedMs: number;
+  usage: CostSummary;
+}
+
+export async function getCostToday(): Promise<CostSummary> {
+  return invoke<CostSummary>("get_cost_today");
+}
+
+export async function getCostTotal(): Promise<CostSummary> {
+  return invoke<CostSummary>("get_cost_total");
+}
+
+export async function getCostSessions(limit = 20): Promise<SessionCost[]> {
+  return invoke<SessionCost[]>("get_cost_sessions", { limit });
+}

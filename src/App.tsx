@@ -6,6 +6,9 @@ import { collectLeafUiIds } from "@/lib/paneTree";
 import { type SerializedPaneNode, serializeTree, deserializeTree } from "@/lib/paneTree";
 import { CommandPalette } from "@/components/palette/CommandPalette";
 import { BrowserPane } from "@/components/browser/BrowserPane";
+import { MailboxPanel } from "@/components/mailbox/MailboxPanel";
+import { CostDetailModal } from "@/components/cost/CostWidget";
+import { SettingsDialog } from "@/components/settings/SettingsDialog";
 import {
   listShells,
   getHomeDir,
@@ -27,6 +30,9 @@ export default function App() {
   const addTab = useTerminalStore((s) => s.addTab);
   const hydrate = useTerminalStore((s) => s.hydrate);
   const [hydrated, setHydrated] = useState(false);
+  const [mailboxOpen, setMailboxOpen] = useState(false);
+  const [costOpen, setCostOpen] = useState(false);
+  const [settingsOpen, setSettingsOpen] = useState(false);
 
   const { data: shells } = useQuery({
     queryKey: ["shells"],
@@ -231,7 +237,6 @@ export default function App() {
 
       // Ctrl+D (no shift) — split right (horizontal panels left|right)
       // Ctrl+Shift+D — split down (vertical panels top|bottom)
-      // Matches cmux-windows convention.
       if (e.ctrlKey && (e.key === "D" || e.key === "d")) {
         if (!store.activeUiId) return;
         e.preventDefault();
@@ -240,10 +245,36 @@ export default function App() {
         store.splitTab(store.activeUiId, direction);
         return;
       }
+
+      // Ctrl+Shift+M — toggle mailbox panel
+      if (e.ctrlKey && e.shiftKey && (e.key === "M" || e.key === "m")) {
+        e.preventDefault();
+        e.stopPropagation();
+        setMailboxOpen((v) => !v);
+        return;
+      }
+
+      // Ctrl+, — open Settings
+      if (e.ctrlKey && !e.shiftKey && e.key === ",") {
+        e.preventDefault();
+        e.stopPropagation();
+        setSettingsOpen((v) => !v);
+        return;
+      }
     };
+    const onOpenMailbox = () => setMailboxOpen(true);
+    const onOpenCost = () => setCostOpen(true);
+    const onOpenSettings = () => setSettingsOpen(true);
     window.addEventListener("keydown", onKey, { capture: true });
-    return () =>
+    window.addEventListener("wmux:open-mailbox", onOpenMailbox);
+    window.addEventListener("wmux:open-cost", onOpenCost);
+    window.addEventListener("wmux:open-settings", onOpenSettings);
+    return () => {
       window.removeEventListener("keydown", onKey, { capture: true });
+      window.removeEventListener("wmux:open-mailbox", onOpenMailbox);
+      window.removeEventListener("wmux:open-cost", onOpenCost);
+      window.removeEventListener("wmux:open-settings", onOpenSettings);
+    };
   }, []);
 
   const browserVisible = useBrowserStore((s) => s.visible);
@@ -294,6 +325,18 @@ export default function App() {
   return (
     <main className="flex h-full w-full bg-background text-foreground">
       <CommandPalette />
+      <MailboxPanel
+        open={mailboxOpen}
+        onClose={() => setMailboxOpen(false)}
+      />
+      <CostDetailModal
+        open={costOpen}
+        onClose={() => setCostOpen(false)}
+      />
+      <SettingsDialog
+        open={settingsOpen}
+        onClose={() => setSettingsOpen(false)}
+      />
       <Sidebar />
       <div className="flex-1 overflow-hidden">
         {browserVisible ? (

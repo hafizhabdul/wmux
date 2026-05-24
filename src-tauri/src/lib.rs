@@ -1,5 +1,7 @@
 pub mod agent;
 pub mod commands;
+pub mod cost;
+pub mod mailbox;
 pub mod metadata;
 pub mod persistence;
 pub mod pty;
@@ -75,6 +77,15 @@ pub fn run() {
             persistence::load_settings,
             persistence::save_settings,
             persistence::open_data_dir,
+            mailbox::mailbox_send,
+            mailbox::mailbox_list_channels,
+            mailbox::mailbox_history,
+            mailbox::mailbox_clear,
+            mailbox::mailbox_helper_powershell,
+            mailbox::mailbox_helper_bash,
+            cost::get_cost_today,
+            cost::get_cost_total,
+            cost::get_cost_sessions,
         ])
         .run(tauri::generate_context!())
         .expect("error while running tauri application");

@@ -10,6 +10,9 @@ import {
   Globe,
   FolderOpen,
   Columns2,
+  Hash,
+  Settings as SettingsIcon,
+  DollarSign,
 } from "lucide-react";
 import { useTerminalStore } from "@/stores/terminalStore";
 import { useBrowserStore } from "@/stores/browserStore";
@@ -215,6 +218,44 @@ export function CommandPalette() {
               label="Open localhost:5173 (Vite default)"
               onSelect={() =>
                 runAndClose(() => openBrowser("http://localhost:5173"))
+              }
+            />
+          </Command.Group>
+
+          <Command.Group
+            heading="Mailbox"
+            className="font-mono text-[10px] uppercase tracking-wider text-muted-foreground/60 [&_[cmdk-group-heading]]:px-2 [&_[cmdk-group-heading]]:py-1.5"
+          >
+            <PaletteItem
+              value="open mailbox"
+              icon={<Hash className="size-3.5" />}
+              label="Open Mailbox"
+              shortcut="Ctrl+Shift+M"
+              onSelect={() =>
+                runAndClose(() => {
+                  window.dispatchEvent(new CustomEvent("wmux:open-mailbox"));
+                })
+              }
+            />
+            <PaletteItem
+              value="show cost claude usage today"
+              icon={<DollarSign className="size-3.5" />}
+              label="Show Claude usage / cost"
+              onSelect={() =>
+                runAndClose(() => {
+                  window.dispatchEvent(new CustomEvent("wmux:open-cost"));
+                })
+              }
+            />
+            <PaletteItem
+              value="open settings preferences"
+              icon={<SettingsIcon className="size-3.5" />}
+              label="Open Settings"
+              shortcut="Ctrl+,"
+              onSelect={() =>
+                runAndClose(() => {
+                  window.dispatchEvent(new CustomEvent("wmux:open-settings"));
+                })
               }
             />
           </Command.Group>
