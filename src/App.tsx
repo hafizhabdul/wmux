@@ -1,7 +1,9 @@
 import { useEffect, useMemo, useState } from "react";
 import { Group, Panel, Separator } from "react-resizable-panels";
 import { Sidebar } from "@/components/sidebar/Sidebar";
-import { PaneTree, collectPanes } from "@/components/terminal/PaneTree";
+import { PaneTree } from "@/components/terminal/PaneTree";
+import { collectLeafUiIds } from "@/lib/paneTree";
+import { type SerializedPaneNode, serializeTree, deserializeTree } from "@/lib/paneTree";
 import { CommandPalette } from "@/components/palette/CommandPalette";
 import { BrowserPane } from "@/components/browser/BrowserPane";
 import {
@@ -12,15 +14,16 @@ import {
   type AppPersistedState,
 } from "@/lib/tauri";
 import { DEFAULT_TAB_CWD } from "@/lib/defaults";
-import { useTerminalStore, type Tab, type Workspace } from "@/stores/terminalStore";
+import { useTerminalStore, type Tab, type TabGroup, type Workspace } from "@/stores/terminalStore";
+import { leafNode } from "@/lib/paneTree";
 import { useBrowserStore } from "@/stores/browserStore";
 import { useQuery } from "@tanstack/react-query";
 import { cn } from "@/lib/utils";
 
 export default function App() {
-  const tabs = useTerminalStore((s) => s.tabs);
   const activeUiId = useTerminalStore((s) => s.activeUiId);
   const activeWorkspaceId = useTerminalStore((s) => s.activeWorkspaceId);
+  const tabGroups = useTerminalStore((s) => s.tabGroups);
   const addTab = useTerminalStore((s) => s.addTab);
   const hydrate = useTerminalStore((s) => s.hydrate);
   const [hydrated, setHydrated] = useState(false);
@@ -36,8 +39,8 @@ export default function App() {
     staleTime: Infinity,
   });
 
-  // M3: Hydrate persisted state on boot. Migrates old states with no
-  // workspaces to a default workspace containing all tabs.
+  // Hydrate persisted state. Supports both new tree-based format and old
+  // splitWithUiId chain format (auto-migrated).
   useEffect(() => {
     loadState()
       .then((s) => {
@@ -79,18 +82,66 @@ export default function App() {
           exited: false,
           agentState: null,
           sessionId: null,
-          splitWithUiId: pt.splitWithUiId ?? null,
-          splitDirection: pt.splitDirection ?? null,
-          workspaceId:
-            pt.workspaceId && workspaces.some((w) => w.id === pt.workspaceId)
-              ? pt.workspaceId
-              : (workspaces[0]?.id ?? DEFAULT_WS_ID),
         }));
+
+        // Build tab groups. Prefer new format (pre-built trees on state),
+        // else migrate from old splitWithUiId chain pointers.
+        let tabGroups: TabGroup[] = [];
+        if (s.tabGroups && s.tabGroups.length > 0) {
+          for (const pg of s.tabGroups) {
+            const node = deserializeTree(pg.root as SerializedPaneNode);
+            if (!node) continue;
+            const wsId =
+              pg.workspaceId && workspaces.some((w) => w.id === pg.workspaceId)
+                ? pg.workspaceId
+                : (workspaces[0]?.id ?? DEFAULT_WS_ID);
+            tabGroups.push({
+              id: pg.id,
+              workspaceId: wsId,
+              root: node,
+              title: pg.title ?? undefined,
+              createdAt: pg.createdAt ?? Date.now(),
+            });
+          }
+        } else {
+          // Legacy migration: each "root tab" (no incoming splitWithUiId) → TabGroup
+          // walking the chain. Old persistence had pt.splitWithUiId + pt.splitDirection.
+          const oldTabs = s.tabs;
+          const isRoot = (t: typeof oldTabs[number]) =>
+            !oldTabs.some((other) => other.splitWithUiId === t.uiId);
+          const buildChain = (
+            t: typeof oldTabs[number],
+          ): import("@/lib/paneTree").PaneNode => {
+            if (!t.splitWithUiId) return leafNode(t.uiId);
+            const partner = oldTabs.find((p) => p.uiId === t.splitWithUiId);
+            if (!partner) return leafNode(t.uiId);
+            return {
+              id: Math.random().toString(36).slice(2),
+              kind: "split",
+              direction: t.splitDirection ?? "horizontal",
+              first: leafNode(t.uiId),
+              second: buildChain(partner),
+            };
+          };
+          for (const t of oldTabs.filter(isRoot)) {
+            const wsId =
+              t.workspaceId && workspaces.some((w) => w.id === t.workspaceId)
+                ? t.workspaceId
+                : (workspaces[0]?.id ?? DEFAULT_WS_ID);
+            tabGroups.push({
+              id: Math.random().toString(36).slice(2),
+              workspaceId: wsId,
+              root: buildChain(t),
+              createdAt: Date.now(),
+            });
+          }
+        }
 
         hydrate({
           workspaces,
           activeWorkspaceId,
           tabs: restoredTabs,
+          tabGroups,
           activeUiId: s.activeUiId,
         });
       })
@@ -120,10 +171,14 @@ export default function App() {
             shellName: t.shell.name,
             cwd: t.cwd ?? null,
             title: t.title,
-            splitWithUiId: t.splitWithUiId,
-            splitDirection: t.splitDirection,
-            workspaceId: t.workspaceId,
           })),
+        tabGroups: state.tabGroups.map((g) => ({
+          id: g.id,
+          workspaceId: g.workspaceId,
+          root: serializeTree(g.root),
+          title: g.title ?? null,
+          createdAt: g.createdAt,
+        })),
         activeUiId: state.activeUiId,
       };
       saveState(payload).catch((e) => console.error("save state failed", e));
@@ -146,11 +201,13 @@ export default function App() {
   useEffect(() => {
     if (!hydrated) return;
     if (!shells || shells.length === 0) return;
-    const wsHasTab = tabs.some((t) => t.workspaceId === activeWorkspaceId);
-    if (!wsHasTab && shells[0]) {
+    const wsHasGroup = tabGroups.some(
+      (g) => g.workspaceId === activeWorkspaceId,
+    );
+    if (!wsHasGroup && shells[0]) {
       addTab(shells[0], DEFAULT_TAB_CWD ?? home?.path);
     }
-  }, [hydrated, shells, tabs, activeWorkspaceId, addTab, home?.path]);
+  }, [hydrated, shells, tabGroups, activeWorkspaceId, addTab, home?.path]);
 
   // Global keyboard shortcuts:
   //   Ctrl+Tab next, Ctrl+Shift+Tab prev
@@ -191,24 +248,21 @@ export default function App() {
 
   const browserVisible = useBrowserStore((s) => s.visible);
 
-  // Identify "root" tabs in the active workspace: tabs that no other tab
-  // points to via splitWithUiId. Each root represents a pane tree to render.
-  const rootTabs: Tab[] = useMemo(() => {
-    const wsTabs = tabs.filter((t) => t.workspaceId === activeWorkspaceId);
-    return wsTabs.filter(
-      (t) => !wsTabs.some((other) => other.splitWithUiId === t.uiId),
-    );
-  }, [tabs, activeWorkspaceId]);
+  // TabGroups in active workspace — each is one cell in the main area.
+  const activeGroups: TabGroup[] = useMemo(
+    () => tabGroups.filter((g) => g.workspaceId === activeWorkspaceId),
+    [tabGroups, activeWorkspaceId],
+  );
 
-  // A root is "active" if any pane in its tree is the active uiId.
-  const isRootActive = (root: Tab): boolean => {
-    const panes = collectPanes(root, tabs);
-    return panes.some((p) => p.uiId === activeUiId);
+  // A group is "active" if any leaf in its tree is the active uiId.
+  const isGroupActive = (group: TabGroup): boolean => {
+    if (!activeUiId) return false;
+    return collectLeafUiIds(group.root).includes(activeUiId);
   };
 
   const renderTerminalArea = () => (
     <section className="relative h-full w-full overflow-hidden">
-      {rootTabs.length === 0 ? (
+      {activeGroups.length === 0 ? (
         <div className="flex h-full items-center justify-center font-mono text-sm text-muted-foreground">
           {!hydrated
             ? "Restoring tabs..."
@@ -219,17 +273,17 @@ export default function App() {
                 : "No active tab"}
         </div>
       ) : (
-        rootTabs.map((root) => {
-          const isActive = isRootActive(root);
+        activeGroups.map((group) => {
+          const isActive = isGroupActive(group);
           return (
             <div
-              key={root.uiId}
+              key={group.id}
               className={cn(
                 "absolute inset-0",
                 isActive ? "block" : "hidden",
               )}
             >
-              <PaneTree root={root} active={isActive} />
+              <PaneTree node={group.root} active={isActive} />
             </div>
           );
         })

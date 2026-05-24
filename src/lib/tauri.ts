@@ -106,6 +106,8 @@ export interface PersistedTab {
   shellName: string;
   cwd: string | null;
   title: string;
+  // Legacy fields kept for backwards-compat with old state.json files —
+  // hydrate code migrates these into TabGroup trees automatically.
   splitWithUiId?: string | null;
   splitDirection?: "horizontal" | "vertical" | null;
   workspaceId?: string | null;
@@ -117,10 +119,19 @@ export interface PersistedWorkspace {
   createdAt: number;
 }
 
+export interface PersistedTabGroup {
+  id: string;
+  workspaceId: string;
+  root: unknown; // SerializedPaneNode shape
+  title?: string | null;
+  createdAt: number;
+}
+
 export interface AppPersistedState {
   workspaces?: PersistedWorkspace[];
   activeWorkspaceId?: string | null;
   tabs: PersistedTab[];
+  tabGroups?: PersistedTabGroup[];
   activeUiId: string | null;
 }
 

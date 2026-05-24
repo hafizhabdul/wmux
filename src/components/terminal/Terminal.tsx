@@ -299,12 +299,8 @@ export function Terminal({
     useTerminalStore.getState().splitTab(uiId, direction);
   const handleClose = () => useTerminalStore.getState().removeTab(uiId);
 
-  // Can this tab still be split? Each tab can have at most one outgoing
-  // splitWithUiId. To add more panes, focus the deepest child and split it.
-  const canSplit = useTerminalStore((s) => {
-    const tab = s.tabs.find((t) => t.uiId === uiId);
-    return !!tab && !tab.splitWithUiId;
-  });
+  // With tree-based pane model, any pane can be split (no restriction).
+  const canSplit = true;
 
   return (
     <ContextMenu.Root>

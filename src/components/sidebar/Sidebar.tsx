@@ -14,7 +14,7 @@ import { DEFAULT_TAB_CWD } from "@/lib/defaults";
 import { useQuery } from "@tanstack/react-query";
 import { TabItem } from "./TabItem";
 import { cn } from "@/lib/utils";
-import { countPanes } from "@/components/terminal/PaneTree";
+import { collectLeafUiIds, countLeaves } from "@/lib/paneTree";
 
 export function Sidebar() {
   const workspaces = useTerminalStore((s) => s.workspaces);
@@ -76,11 +76,9 @@ export function Sidebar() {
     setRenameValue("");
   };
 
-  const wsTabs = tabs.filter((t) => t.workspaceId === activeWorkspaceId);
-  // Show only "root" tabs (no other tab points to them via splitWithUiId).
-  // Each root is one renderable cell, possibly containing multiple panes.
-  const rootTabs = wsTabs.filter(
-    (t) => !wsTabs.some((other) => other.splitWithUiId === t.uiId),
+  const tabGroups = useTerminalStore((s) => s.tabGroups);
+  const wsGroups = tabGroups.filter(
+    (g) => g.workspaceId === activeWorkspaceId,
   );
 
   return (
@@ -215,36 +213,32 @@ export function Sidebar() {
       </div>
 
       <nav className="flex-1 overflow-y-auto p-1">
-        {rootTabs.length === 0 ? (
+        {wsGroups.length === 0 ? (
           <p className="px-2 py-4 font-mono text-xs text-muted-foreground">
             No tabs in this workspace.
           </p>
         ) : (
           <ul className="flex flex-col gap-0.5">
-            {rootTabs.map((root) => {
-              const paneCount = countPanes(root, wsTabs);
-              // A root is "active" if any pane in its tree is the active uiId.
-              const allPanes: string[] = [];
-              {
-                let cur: typeof root | undefined = root;
-                while (cur) {
-                  allPanes.push(cur.uiId);
-                  cur = cur.splitWithUiId
-                    ? wsTabs.find((t) => t.uiId === cur!.splitWithUiId)
-                    : undefined;
-                }
-              }
-              const isActive = !!activeUiId && allPanes.includes(activeUiId);
+            {wsGroups.map((group) => {
+              const leafUiIds = collectLeafUiIds(group.root);
+              const paneCount = countLeaves(group.root);
+              const firstLeafId = leafUiIds[0];
+              const firstLeaf = firstLeafId
+                ? tabs.find((t) => t.uiId === firstLeafId)
+                : undefined;
+              if (!firstLeaf) return null;
+              const isActive =
+                !!activeUiId && leafUiIds.includes(activeUiId);
               return (
-                <li key={root.uiId}>
+                <li key={group.id}>
                   <TabItem
-                    tab={root}
+                    tab={firstLeaf}
                     active={isActive}
                     paneCount={paneCount}
-                    onActivate={() => setActiveTab(root.uiId)}
+                    onActivate={() => setActiveTab(firstLeaf.uiId)}
                     onClose={() => {
-                      // Close all panes in this cell
-                      for (const id of allPanes) removeTab(id);
+                      // Close all panes in this group
+                      for (const id of leafUiIds) removeTab(id);
                     }}
                   />
                 </li>

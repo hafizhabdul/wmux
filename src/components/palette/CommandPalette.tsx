@@ -28,13 +28,8 @@ export function CommandPalette() {
   const removeTab = useTerminalStore((s) => s.removeTab);
   const setActiveTab = useTerminalStore((s) => s.setActiveTab);
   const splitTab = useTerminalStore((s) => s.splitTab);
-  const unsplitTab = useTerminalStore((s) => s.unsplitTab);
 
   const activeTab = tabs.find((t) => t.uiId === activeUiId);
-  const activeIsSplit =
-    !!activeTab &&
-    (!!activeTab.splitWithUiId ||
-      tabs.some((t) => t.splitWithUiId === activeUiId));
 
   const { data: shells } = useQuery({
     queryKey: ["shells"],
@@ -135,12 +130,12 @@ export function CommandPalette() {
                 onSelect={() => runAndClose(() => removeTab(activeUiId))}
               />
             )}
-            {activeUiId && !activeIsSplit && (
+            {activeUiId && activeTab && (
               <>
                 <PaletteItem
                   value="split right pane"
                   icon={<Columns2 className="size-3.5" />}
-                  label="Split right"
+                  label="Split right (active pane)"
                   shortcut="Ctrl+D"
                   onSelect={() =>
                     runAndClose(() => splitTab(activeUiId, "horizontal"))
@@ -149,21 +144,13 @@ export function CommandPalette() {
                 <PaletteItem
                   value="split down pane"
                   icon={<Columns2 className="size-3.5 rotate-90" />}
-                  label="Split down"
+                  label="Split down (active pane)"
                   shortcut="Ctrl+Shift+D"
                   onSelect={() =>
                     runAndClose(() => splitTab(activeUiId, "vertical"))
                   }
                 />
               </>
-            )}
-            {activeUiId && activeIsSplit && (
-              <PaletteItem
-                value="unsplit pane"
-                icon={<Columns2 className="size-3.5" />}
-                label="Unsplit (separate panes back to tabs)"
-                onSelect={() => runAndClose(() => unsplitTab(activeUiId))}
-              />
             )}
             {tabs.length > 1 && (
               <>
