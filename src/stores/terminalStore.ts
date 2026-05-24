@@ -30,6 +30,7 @@ interface TerminalStore {
   renameTab: (uiId: string, title: string) => void;
   setAgentState: (uiId: string, state: AgentState, sessionId: string | null) => void;
   updateTabCwd: (uiId: string, cwd: string) => void;
+  hydrate: (tabs: Tab[], activeUiId: string | null) => void;
 }
 
 function genId(): string {
@@ -108,5 +109,9 @@ export const useTerminalStore = create<TerminalStore>((set, get) => ({
     set((state) => ({
       tabs: state.tabs.map((t) => (t.uiId === uiId ? { ...t, cwd } : t)),
     }));
+  },
+
+  hydrate: (tabs, activeUiId) => {
+    set({ tabs, activeUiId });
   },
 }));

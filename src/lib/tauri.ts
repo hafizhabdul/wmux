@@ -96,3 +96,46 @@ export async function startAgentDetection(
 export async function stopAgentDetection(tabId: string): Promise<void> {
   return invoke<void>("stop_agent_detection", { tabId });
 }
+
+// ---- Persistence (M3) ----
+
+export interface PersistedTab {
+  uiId: string;
+  shellProgram: string;
+  shellArgs: string[];
+  shellName: string;
+  cwd: string | null;
+  title: string;
+}
+
+export interface AppPersistedState {
+  tabs: PersistedTab[];
+  activeUiId: string | null;
+}
+
+export async function loadState(): Promise<AppPersistedState | null> {
+  return invoke<AppPersistedState | null>("load_state");
+}
+
+export async function saveState(state: AppPersistedState): Promise<void> {
+  return invoke<void>("save_state", { state });
+}
+
+export interface Settings {
+  defaultCwd: string | null;
+  fontSize: number;
+  scrollback: number;
+  mentionKeywords: string[];
+}
+
+export async function loadSettings(): Promise<Settings> {
+  return invoke<Settings>("load_settings");
+}
+
+export async function saveSettings(settings: Settings): Promise<void> {
+  return invoke<void>("save_settings", { settings });
+}
+
+export async function openDataDir(): Promise<string> {
+  return invoke<string>("open_data_dir");
+}

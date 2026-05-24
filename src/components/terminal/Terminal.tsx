@@ -14,7 +14,9 @@ import {
 } from "@/lib/tauri";
 import { cn } from "@/lib/utils";
 import { useTerminalStore } from "@/stores/terminalStore";
+import { useBrowserStore } from "@/stores/browserStore";
 import { CwdDetector } from "@/lib/cwdDetection";
+import { openUrl } from "@tauri-apps/plugin-opener";
 
 const ENCODER = new TextEncoder();
 const DECODER = new TextDecoder();
@@ -96,7 +98,16 @@ export function Terminal({
         });
         const fit = new FitAddon();
         xterm.loadAddon(fit);
-        xterm.loadAddon(new WebLinksAddon());
+        // Custom link handler: localhost → embedded browser, external → OS default
+        xterm.loadAddon(
+          new WebLinksAddon((_event, uri) => {
+            if (/^https?:\/\/(localhost|127\.0\.0\.1|0\.0\.0\.0)(:\d+)?/i.test(uri)) {
+              useBrowserStore.getState().open(uri);
+            } else {
+              openUrl(uri).catch((err) => console.error("openUrl failed", err));
+            }
+          }),
+        );
         xterm.open(container);
 
         if (container.offsetWidth > 0 && container.offsetHeight > 0) {

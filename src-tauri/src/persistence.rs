@@ -1,0 +1,107 @@
+use serde::{Deserialize, Serialize};
+use std::path::PathBuf;
+use tracing::{debug, warn};
+
+#[derive(Serialize, Deserialize, Default, Clone)]
+#[serde(rename_all = "camelCase")]
+pub struct PersistedTab {
+    pub ui_id: String,
+    pub shell_program: String,
+    pub shell_args: Vec<String>,
+    pub shell_name: String,
+    pub cwd: Option<String>,
+    pub title: String,
+}
+
+#[derive(Serialize, Deserialize, Default, Clone)]
+#[serde(rename_all = "camelCase")]
+pub struct AppPersistedState {
+    pub tabs: Vec<PersistedTab>,
+    pub active_ui_id: Option<String>,
+}
+
+#[derive(Serialize, Deserialize, Clone)]
+#[serde(rename_all = "camelCase")]
+pub struct Settings {
+    pub default_cwd: Option<String>,
+    pub font_size: u16,
+    pub scrollback: u32,
+    /// Custom regex patterns that elevate notification when matched in agent output.
+    pub mention_keywords: Vec<String>,
+}
+
+impl Default for Settings {
+    fn default() -> Self {
+        Self {
+            default_cwd: None,
+            font_size: 13,
+            scrollback: 2000,
+            mention_keywords: vec![],
+        }
+    }
+}
+
+fn data_dir() -> Option<PathBuf> {
+    let appdata = std::env::var("APPDATA").ok()?;
+    let dir = PathBuf::from(appdata).join("wmux");
+    if let Err(e) = std::fs::create_dir_all(&dir) {
+        warn!(?e, "failed to create data dir");
+        return None;
+    }
+    Some(dir)
+}
+
+#[tauri::command]
+pub fn load_state() -> Option<AppPersistedState> {
+    let dir = data_dir()?;
+    let path = dir.join("state.json");
+    let content = std::fs::read_to_string(&path).ok()?;
+    match serde_json::from_str::<AppPersistedState>(&content) {
+        Ok(s) => {
+            debug!(tabs = s.tabs.len(), "loaded persisted state");
+            Some(s)
+        }
+        Err(e) => {
+            warn!(?e, "failed to parse state.json, ignoring");
+            None
+        }
+    }
+}
+
+#[tauri::command]
+pub fn save_state(state: AppPersistedState) -> Result<(), String> {
+    let dir = data_dir().ok_or_else(|| "no APPDATA".to_string())?;
+    let path = dir.join("state.json");
+    let content = serde_json::to_string_pretty(&state)
+        .map_err(|e| format!("serialize state failed: {e}"))?;
+    std::fs::write(&path, content).map_err(|e| format!("write state failed: {e}"))?;
+    Ok(())
+}
+
+#[tauri::command]
+pub fn load_settings() -> Settings {
+    let Some(dir) = data_dir() else {
+        return Settings::default();
+    };
+    let path = dir.join("config.toml");
+    let Ok(content) = std::fs::read_to_string(&path) else {
+        return Settings::default();
+    };
+    toml::from_str(&content).unwrap_or_default()
+}
+
+#[tauri::command]
+pub fn save_settings(settings: Settings) -> Result<(), String> {
+    let dir = data_dir().ok_or_else(|| "no APPDATA".to_string())?;
+    let path = dir.join("config.toml");
+    let content = toml::to_string_pretty(&settings)
+        .map_err(|e| format!("serialize settings failed: {e}"))?;
+    std::fs::write(&path, content).map_err(|e| format!("write settings failed: {e}"))?;
+    Ok(())
+}
+
+#[tauri::command]
+pub fn open_data_dir() -> Result<String, String> {
+    let dir = data_dir().ok_or_else(|| "no APPDATA".to_string())?;
+    Ok(dir.to_string_lossy().into_owned())
+}

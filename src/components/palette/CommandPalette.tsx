@@ -7,11 +7,15 @@ import {
   ArrowLeft,
   RotateCw,
   Terminal as TerminalIcon,
+  Globe,
+  FolderOpen,
 } from "lucide-react";
 import { useTerminalStore } from "@/stores/terminalStore";
+import { useBrowserStore } from "@/stores/browserStore";
 import { useQuery } from "@tanstack/react-query";
-import { listShells } from "@/lib/tauri";
+import { listShells, openDataDir } from "@/lib/tauri";
 import { DEFAULT_TAB_CWD } from "@/lib/defaults";
+import { openPath } from "@tauri-apps/plugin-opener";
 
 export function CommandPalette() {
   const [open, setOpen] = useState(false);
@@ -28,6 +32,10 @@ export function CommandPalette() {
     queryFn: listShells,
     staleTime: Infinity,
   });
+
+  const browserVisible = useBrowserStore((s) => s.visible);
+  const toggleBrowser = useBrowserStore((s) => s.toggle);
+  const openBrowser = useBrowserStore((s) => s.open);
 
   // Ctrl+K / Cmd+K to toggle
   useEffect(() => {
@@ -158,6 +166,34 @@ export function CommandPalette() {
           )}
 
           <Command.Group
+            heading="Browser"
+            className="font-mono text-[10px] uppercase tracking-wider text-muted-foreground/60 [&_[cmdk-group-heading]]:px-2 [&_[cmdk-group-heading]]:py-1.5"
+          >
+            <PaletteItem
+              value="toggle browser pane"
+              icon={<Globe className="size-3.5" />}
+              label={browserVisible ? "Close browser pane" : "Open browser pane"}
+              onSelect={() => runAndClose(toggleBrowser)}
+            />
+            <PaletteItem
+              value="open localhost:3000"
+              icon={<Globe className="size-3.5" />}
+              label="Open localhost:3000"
+              onSelect={() =>
+                runAndClose(() => openBrowser("http://localhost:3000"))
+              }
+            />
+            <PaletteItem
+              value="open localhost:5173"
+              icon={<Globe className="size-3.5" />}
+              label="Open localhost:5173 (Vite default)"
+              onSelect={() =>
+                runAndClose(() => openBrowser("http://localhost:5173"))
+              }
+            />
+          </Command.Group>
+
+          <Command.Group
             heading="App"
             className="font-mono text-[10px] uppercase tracking-wider text-muted-foreground/60 [&_[cmdk-group-heading]]:px-2 [&_[cmdk-group-heading]]:py-1.5"
           >
@@ -166,6 +202,18 @@ export function CommandPalette() {
               icon={<RotateCw className="size-3.5" />}
               label="Reload window"
               onSelect={() => runAndClose(() => window.location.reload())}
+            />
+            <PaletteItem
+              value="open data dir folder"
+              icon={<FolderOpen className="size-3.5" />}
+              label="Open wmux data folder"
+              onSelect={() =>
+                runAndClose(() => {
+                  openDataDir()
+                    .then((path) => openPath(path))
+                    .catch(console.error);
+                })
+              }
             />
           </Command.Group>
         </Command.List>
