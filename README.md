@@ -1,47 +1,45 @@
+<div align="center">
+
+<img src="assets/banner.png" alt="wmux banner" width="100%" />
+
 # wmux
 
-> Windows-native multi-pane terminal yang tahu kapan AI coding agent lu butuh attention. Inspired by [cmux](https://github.com/manaflow-ai/cmux) (macOS-only).
+**Windows-native multi-pane terminal that knows when your AI coding agents need you.**
 
 [![License: MIT](https://img.shields.io/badge/License-MIT-yellow.svg)](LICENSE)
-[![Status: pre-alpha](https://img.shields.io/badge/Status-pre--alpha-orange.svg)]()
-[![Platform: Windows](https://img.shields.io/badge/Platform-Windows%2010%2B-blue.svg)]()
+[![Status: pre-alpha](https://img.shields.io/badge/Status-v0.1.0--pre--alpha-orange.svg)]()
+[![Platform: Windows 10+](https://img.shields.io/badge/Platform-Windows%2010%2B-blue.svg)]()
+[![Made with Tauri](https://img.shields.io/badge/Made%20with-Tauri%202-24C8DB.svg)](https://tauri.app)
 
-## Why?
+[Install](#install) · [Features](#features) · [Screenshots](#screenshots) · [Architecture](#architecture) · [Roadmap](#roadmap)
 
-cmux di macOS udah memecahkan "AI agent kerja di background → gua dipanggil pas perlu" — tapi Windows ga punya equivalent. **wmux** adalah terminal multiplexer untuk Windows dengan:
+</div>
 
-- 🤖 **Agent state detection** — sidebar dot color flip biru/kuning/hijau saat Claude Code (lokal) lagi working / needs-input / done. Detection via tailing `~/.claude/projects/{slug}/*.jsonl` real-time.
-- 🪟 **Multi-tab vertical sidebar** — switch tab via klik atau Ctrl+Tab. Each tab independent shell session.
-- 🌐 **Embedded browser pane** — klik link `http://localhost:3000` di terminal → buka di pane kanan tanpa Alt+Tab ke browser luar.
-- 🔍 **Command palette** — Ctrl+K untuk new tab, switch tab, open browser, dll.
-- 🌿 **Live git branch** di sidebar — auto-refresh tiap 5s. Cwd-aware (detect `cd` lewat prompt regex).
-- 💾 **Tab persistence** — close app, buka lagi, tab lu balik (cwd + shell preserved).
-- 🐚 **Multi-shell** — PowerShell, cmd, Git Bash, WSL, custom.
+---
 
-## Stack
+## What is this?
 
-| Layer | Tech |
-|-------|------|
-| Backend | Rust + [Tauri 2](https://tauri.app) + tokio + [conpty](https://crates.io/crates/conpty) (Windows ConPTY wrapper) |
-| Frontend | React 19 + TypeScript (strict) + Vite 7 + Tailwind v4 + shadcn/ui |
-| Terminal renderer | [xterm.js v6](https://xtermjs.org) + addons (fit, search, web-links, webgl) |
-| State | Zustand + TanStack Query |
-| Distribution | NSIS installer (per-user install mode) |
+If you run **Claude Code**, **Cursor CLI**, **aider**, or any other AI coding agent in your terminal, you know the dance: agent works for 30 seconds, finishes a turn, asks for permission, and you're Alt+Tabbed away in another app — missing the prompt.
 
-**Bundle size**: ~15-20 MB installed (Tauri's native webview, no Chromium bundled).
+**wmux** is a terminal app that solves that. Inspired by [`manaflow-ai/cmux`](https://github.com/manaflow-ai/cmux) (macOS-only), built fresh for Windows with a few features the original doesn't have.
+
+- 🤖 **Agent state detection** — sidebar dot flips blue/yellow/green based on what your AI agent is doing. Detects Claude Code by tailing its session JSONL (`~/.claude/projects/`) in real time. No more "is it still thinking, or waiting for me?"
+- 🌳 **True tree pane splits** — Ctrl+D / Ctrl+Shift+D from any pane, nest arbitrarily. Not capped at 2 panes per tab.
+- 📁 **Workspaces** — group tabs by project/concern. Switch contexts without losing state.
+- 📬 **Cross-agent mailbox** — agents (or you) post to channels via a small shell helper; wmux UI shows live feed. Coordinate parallel agent sessions.
+- 🌐 **Embedded browser pane** — click a `http://localhost:3000` link in any terminal, it opens in a docked pane (no Alt+Tab to Chrome).
+- 💰 **Cost tracker** — parses Claude Code's JSONL `usage` field, shows live token total + estimated $ in the sidebar.
+- 🌿 **Live git branch + cwd auto-track** — sidebar shows branch & dirty state per pane; `cd` is followed automatically via prompt regex / OSC 7.
+- 🔐 **SSH remote sessions** — spawn a tab whose shell runs on a remote server (uses Windows built-in OpenSSH, so all your keys/config just work).
+- 🪟 **Native Windows polish** — tray icon, hide-to-tray, single-instance, NSIS installer. **1.7 MB installer**, ~5 MB binary. No bundled Chromium.
 
 ## Install
 
-### Pre-requisites
+### From release (recommended)
 
-- Windows 10 1809+ (ConPTY required); tested on Windows 11 26200
-- [WebView2 Runtime](https://developer.microsoft.com/microsoft-edge/webview2/) — pre-installed on Windows 11, otherwise grab from Microsoft
+Download the latest `wmux_0.1.0_x64-setup.exe` from [Releases](https://github.com/hafizh/wmux/releases) and run it.
 
-### From release (when v0.1.0 ships)
-
-Download `wmux_0.1.0_x64-setup.exe` from [Releases](https://github.com/hafizh/wmux/releases) and run.
-
-> ⚠️ **SmartScreen warning**: wmux is currently unsigned. Windows will warn you on first run. Click **More info → Run anyway**. Code signing planned post-MVP via Azure Trusted Signing.
+> ⚠️ **SmartScreen warning** — wmux is currently unsigned. On first run Windows will warn. Click **More info → Run anyway**, or right-click the installer → Properties → check **Unblock** → run again. Code signing is planned post-MVP.
 
 ### From source
 
@@ -49,152 +47,306 @@ Download `wmux_0.1.0_x64-setup.exe` from [Releases](https://github.com/hafizh/wm
 git clone https://github.com/hafizh/wmux.git
 cd wmux
 bun install
-bun run tauri dev    # dev mode
-bun run tauri build  # release installer at src-tauri/target/release/bundle/nsis/
+bun run tauri dev     # dev mode with hot reload
+bun run tauri build   # release installer at src-tauri/target/release/bundle/nsis/
 ```
 
-Dev prerequisites:
+**Requirements:**
+- Windows 10 1809+ (ConPTY) — tested on Windows 11 build 26200
+- [Rust](https://rustup.rs) 1.75+ stable with `x86_64-pc-windows-msvc` target
+- [MSVC C++ Build Tools](https://visualstudio.microsoft.com/visual-cpp-build-tools/) (the "Desktop development with C++" workload)
+- [Bun](https://bun.sh) 1.3+ or Node 18+
+- [WebView2 Runtime](https://developer.microsoft.com/microsoft-edge/webview2/) (pre-installed on Win11)
 
-- Rust 1.95+ stable with `x86_64-pc-windows-msvc` target
-- MSVC C++ Build Tools (VS 2022 Build Tools with "Desktop development with C++" workload)
-- Node 18+ or Bun 1.3+
-- Git
+## Quick start
 
-## Keyboard shortcuts
+After install, wmux opens with one PowerShell tab in your default working directory.
+
+### Essential keybindings
 
 | Key | Action |
 |-----|--------|
-| `Ctrl+K` | Open command palette |
-| `Ctrl+Tab` | Switch to next tab |
-| `Ctrl+Shift+Tab` | Switch to previous tab |
-| `Esc` | Close palette / browser modal |
+| `Ctrl+K` | Command palette (search every action) |
+| `Ctrl+D` | Split active pane → **right** |
+| `Ctrl+Shift+D` | Split active pane → **down** |
+| `Ctrl+Tab` / `Ctrl+Shift+Tab` | Switch tabs |
+| `Ctrl+Shift+M` | Open Mailbox (cross-agent channels) |
+| `Ctrl+,` | Open Settings |
+| Right-click in any pane | Context menu: Copy / Paste / Split / Clear / Close |
+
+### Try the killer feature
+
+1. `cd` into any directory where you've run Claude Code before
+2. Run `claude` in that tab
+3. Watch the sidebar dot turn **blue** when Claude is working, **green** when done, **yellow** when it needs permission
+4. Alt+Tab to whatever — the dot updates live; come back when you see yellow
+
+### Set up the cross-agent mailbox
+
+1. Press `Ctrl+Shift+M` → click **"PowerShell helper"** → click **Copy**
+2. Paste that function into your `$PROFILE` (run `notepad $PROFILE`)
+3. Reload: `. $PROFILE`
+4. From any shell now: `wmux-send results "build complete"`
+5. Open Mailbox panel → see the message land live in `#results`
+
+Use case: agent A finishes a long task, posts to `#results`; agent B (in another tab) is subscribed; you (in any tab) `wmux-recv` to see history.
+
+## Screenshots
+
+> 📸 Screenshots below are placeholders. To fill them, run `bun run tauri dev` and capture each of these views. Save as PNG in `assets/screenshots/` with the matching filename. See [`assets/screenshots/CAPTURE.md`](assets/screenshots/CAPTURE.md) for exact framing notes.
+
+### Main view — multi-pane terminal with agent state ring
+![Main UI](assets/screenshots/01-main-ui.png)
+
+### Nested splits — 4 panes in a 2×2 grid
+![Splits](assets/screenshots/02-splits.png)
+
+### Agent state detection — Claude Code working / done / needs-input
+![Agent detection](assets/screenshots/03-agent-detection.png)
+
+### Mailbox — cross-agent communication channels
+![Mailbox](assets/screenshots/04-mailbox.png)
+
+### Cost tracker — Claude Code token usage live
+![Cost tracker](assets/screenshots/05-cost-tracker.png)
+
+### SSH remote connection dialog
+![SSH dialog](assets/screenshots/06-ssh-dialog.png)
+
+### Settings
+![Settings](assets/screenshots/07-settings.png)
+
+### Embedded browser — localhost preview in a docked pane
+![Browser pane](assets/screenshots/08-browser-pane.png)
+
+## Features in detail
+
+<details>
+<summary><strong>Agent state detection (Claude Code)</strong></summary>
+
+wmux watches `~/.claude/projects/{slug}/*.jsonl` (where Claude Code writes its session log) and parses the latest event type + age to derive state:
+
+| Last event | Age | State |
+|------------|-----|-------|
+| `user` | any | 🔵 Working (Claude is processing your input) |
+| `assistant` | < 4s | 🔵 Working (response streaming) |
+| `assistant` | 4-60s | 🟢 Done (turn complete) |
+| `permission-mode` | any | 🟡 Needs input (Claude waiting for approval) |
+| `file-history-snapshot` | < 60s | 🔵 Working (editing files) |
+| any | > 60s | ⚫ Idle |
+
+The cwd is auto-tracked from prompt regex (`PS X:\path>` / `X:\path>`) or OSC 7 escape sequences, so when you `cd` into a different project mid-session, agent detection follows.
+
+</details>
+
+<details>
+<summary><strong>True tree pane splits</strong></summary>
+
+Each pane is a leaf in a binary tree. Splits create new leaves. Closing a leaf collapses its parent split. No artificial cap — split as many times as you want.
+
+The data model is a recursive `PaneNode { kind: "leaf", tabUiId } | { kind: "split", direction, first, second }` stored per-tab-group. See `src/lib/paneTree.ts`.
+
+</details>
+
+<details>
+<summary><strong>Cross-agent mailbox</strong></summary>
+
+A file-based pub/sub: each channel is a JSONL file in `%APPDATA%\wmux\mailbox\{channel}.jsonl`. Any process (shell function, agent CLI, the wmux UI) can append a message; subscribers poll for new lines.
+
+The UI provides:
+- Channel list (auto-discovered from filesystem)
+- Live message feed per channel (1.5s poll while panel open)
+- Send box for posting from the UI
+- PowerShell + Bash helper functions to copy to `$PROFILE` so any shell can send
+
+Schema: `{ timestampMs, sender, message, sessionId?, kind? }`.
+
+Use cases: coordinate parallel agent sessions, push build status from CI scripts running in wmux tabs, leave yourself notes between tasks.
+
+</details>
+
+<details>
+<summary><strong>SSH remote workspace</strong></summary>
+
+A new SSH tab spawns `C:\Windows\System32\OpenSSH\ssh.exe` through wmux's ConPTY pipeline. Because it's the real OpenSSH binary, you get:
+
+- Key-based auth (uses `~/.ssh/id_*` defaults, or specify a path)
+- `~/.ssh/config` aliases — the connect dialog auto-shows them
+- TOFU host key verification (`~/.ssh/known_hosts`)
+- Local port forwarding (`-L LOCAL:HOST:REMOTE` in dialog)
+- ssh-agent support
+- ProxyJump, etc. — anything ssh.exe supports
+
+Open the dialog via Ctrl+K → "New SSH connection..." or the sidebar shell picker's "SSH remote..." item.
+
+</details>
+
+<details>
+<summary><strong>Embedded browser pane</strong></summary>
+
+When a terminal prints `http://localhost:NNNN`, the URL becomes clickable (xterm.js web-links addon). Click → opens in a docked iframe pane on the right. Resizable via the splitter.
+
+Backed by Windows WebView2 (same as the wmux UI). Works for any localhost preview; external sites that set `X-Frame-Options: DENY` (Google, GitHub) auto-open in your default OS browser instead.
+
+</details>
+
+<details>
+<summary><strong>Cost tracker</strong></summary>
+
+Scans all of `~/.claude/projects/**/*.jsonl`, parses every `assistant` event's `message.usage` field (input/output/cache_read/cache_creation tokens), aggregates by today / all-time / per-session.
+
+The estimated $ figure uses Sonnet 4.6 pricing as baseline (`$3/Mtok in, $15/Mtok out, $3.75/Mtok cache write, $0.30/Mtok cache read`). Actual costs vary by model — treat as a ballpark.
+
+</details>
 
 ## Architecture
 
 ```
-┌─────────────────────────────────────────────────────────────┐
-│ React frontend (Vite + xterm.js)                            │
-│  ┌─────────┐  ┌─────────────┐  ┌────────────────────────┐   │
-│  │ Sidebar │  │   Terminal  │  │   Browser pane         │   │
-│  │ (tabs   │  │   (xterm    │  │   (iframe, optional)   │   │
-│  │  list)  │  │    +cwd     │  │                        │   │
-│  │         │  │    detect)  │  │                        │   │
-│  └─────────┘  └─────────────┘  └────────────────────────┘   │
-└──────────────────┬──────────────────────────────────────────┘
-                   │ Tauri IPC (invoke + Channel)
-┌──────────────────┴──────────────────────────────────────────┐
-│ Rust backend                                                │
-│  ┌────────────────┐  ┌──────────────┐  ┌──────────────────┐ │
-│  │ PTY (conpty)   │  │ Agent detect │  │ Persistence      │ │
-│  │ 1 thread + 1   │  │ tail JSONL   │  │ TOML config +    │ │
-│  │ tokio task/tab │  │ per cwd      │  │ JSON state       │ │
-│  └────────────────┘  └──────────────┘  └──────────────────┘ │
-│  ┌────────────────┐  ┌──────────────┐                       │
-│  │ Git status     │  │ Shell list   │                       │
-│  │ subprocess     │  │ discovery    │                       │
-│  └────────────────┘  └──────────────┘                       │
-└─────────────────────────────────────────────────────────────┘
+┌─ React + TypeScript (Vite) ─────────────────────────────────────────┐
+│  Sidebar          Terminal area (xterm.js)         Browser pane     │
+│  ▣ Workspaces     ┌─────────┬─────────┐            (iframe)         │
+│  ─ + New tab      │ Pane A  │ Pane B  │                              │
+│  ● Tab 1   [4]    │ Claude  │ npm     │  CommandPalette (cmdk)       │
+│  ● Tab 2          ├─────────┴─────────┤  MailboxPanel                │
+│  ─ Cost: $0.13    │ Pane C            │  SettingsDialog              │
+│  ─ wmux v0.1.0    └───────────────────┘  SshConnectDialog            │
+└──────────────────────┬───────────────────────────────────────────────┘
+                       │ Tauri IPC (invoke + Channel)
+┌──────────────────────┴───────────────────────────────────────────────┐
+│  Rust backend (Tauri 2)                                              │
+│  ┌──────────────┐  ┌──────────────┐  ┌──────────────┐  ┌──────────┐ │
+│  │ PTY (conpty) │  │ Agent detect │  │ Persistence  │  │ Mailbox  │ │
+│  │ 1 OS thread  │  │ tail JSONL   │  │ TOML+JSON    │  │ JSONL    │ │
+│  │ + tokio task │  │ per tab cwd  │  │              │  │ files    │ │
+│  │ per PTY      │  │ 500ms poll   │  │              │  │          │ │
+│  └──────────────┘  └──────────────┘  └──────────────┘  └──────────┘ │
+│  ┌──────────────┐  ┌──────────────┐  ┌──────────────┐  ┌──────────┐ │
+│  │ Cost scanner │  │ Git status   │  │ Tray icon    │  │ SSH      │ │
+│  │ (Claude      │  │ (subprocess  │  │ + single-    │  │ (spawn   │ │
+│  │  JSONL parse)│  │  no console  │  │  instance)   │  │ ssh.exe  │ │
+│  │              │  │  flash)      │  │              │  │ via PTY) │ │
+│  └──────────────┘  └──────────────┘  └──────────────┘  └──────────┘ │
+└──────────────────────────────────────────────────────────────────────┘
 ```
 
-See [DECISIONS.md](DECISIONS.md) for locked design decisions and rationale.
+Key design decisions documented in [`DECISIONS.md`](DECISIONS.md). Session log + roadmap detail in [`PROGRESS.md`](PROGRESS.md).
 
-## Agent detection deep-dive
+## Comparison vs alternatives
 
-When you `cd` into a directory that you've used Claude Code in, wmux watches `~/.claude/projects/{slug}/*.jsonl` (Claude Code's session log). It maps the cwd to the slug by replacing `:\\/_ ` chars with `-` (Claude's convention).
+|                                | wmux | [cmux](https://github.com/manaflow-ai/cmux) | [cmux-windows](https://github.com/mkurman/cmux-windows) | Windows Terminal |
+|--------------------------------|:----:|:-------------------------------------------:|:-------------------------------------------------------:|:----------------:|
+| Multi-tab + workspaces         | ✅   | ✅                                          | ✅                                                      | ✅               |
+| Nested pane splits             | ✅   | ✅                                          | ✅                                                      | ✅               |
+| Right-click context menu       | ✅   | ✅                                          | ✅                                                      | partial          |
+| **Agent state detection**      | ✅   | ✅                                          | ❌                                                      | ❌               |
+| **Embedded browser pane**      | ✅   | ✅                                          | ❌                                                      | ❌               |
+| **Cross-agent mailbox**        | ✅   | ❌                                          | ❌                                                      | ❌               |
+| **Cost tracker (Claude)**      | ✅   | ❌                                          | ❌                                                      | ❌               |
+| **Git branch + cwd auto-track**| ✅   | ✅                                          | ❌                                                      | ❌               |
+| SSH remote                     | ✅   | ✅                                          | ❌                                                      | ✅               |
+| Command logs viewer / replay   | ❌   | ❌                                          | ✅                                                      | ❌               |
+| Session vault (snapshots)      | ❌   | ❌                                          | ✅                                                      | ❌               |
+| Windows-native                  | ✅   | ❌ (macOS only)                              | ✅                                                      | ✅               |
+| Installer size                  | 1.7 MB | n/a                                       | n/a                                                     | Store            |
+| License                         | MIT  | GPL-3.0                                     | MIT                                                     | MIT              |
 
-State machine derived from last JSONL event type + age:
+## Roadmap
 
-| Last event type | Age | State |
-|-----------------|-----|-------|
-| `user` (you sent input) | any | **Working** 🔵 — Claude is processing |
-| `assistant` | <4s | **Working** 🔵 — streaming response |
-| `assistant` | 4-60s | **Done** 🟢 — turn finished |
-| `permission-mode` | any | **NeedsInput** 🟡 — Claude wants approval |
-| `file-history-snapshot` | <60s | **Working** 🔵 — Claude editing files |
-| any | >60s | **Idle** ⚫ |
+### Shipped (v0.1.0)
+- ✅ Multi-tab + workspaces
+- ✅ True tree pane splits
+- ✅ Right-click context menu
+- ✅ Agent state detection (Claude Code, hybrid adapter)
+- ✅ Embedded browser pane + localhost intercept
+- ✅ Cross-agent mailbox + CLI helpers
+- ✅ Cost tracker
+- ✅ Live git branch + cwd auto-track
+- ✅ SSH remote workspace (via OpenSSH client)
+- ✅ Persistence (tabs, workspaces, splits, settings)
+- ✅ Tray icon + hide-to-tray
+- ✅ Single-instance guard
+- ✅ Command palette
+- ✅ Settings UI
 
-Polling at 500ms — snappy without burning CPU.
+### Planned
+- ⬜ Code signing (Azure Trusted Signing) — remove SmartScreen warning
+- ⬜ Auto-updater (`tauri-plugin-updater` + GitHub Releases)
+- ⬜ Generic PTY agent adapter (aider, Cursor CLI, Codex CLI — currently only Claude Code is detected reliably)
+- ⬜ Listening ports detection in sidebar (`windows-rs` iphlpapi)
+- ⬜ Scrollback persistence across restarts (LZ4-compressed per pane)
+- ⬜ More precise `needs-input` detection (parse `tool_use` blocks in assistant messages)
+- ⬜ Command logs viewer + replay
+- ⬜ Themes / custom color schemes
+- ⬜ Settings UI: live-apply font/scrollback to running terminals (currently saved but not re-applied until restart)
 
-## Cwd tracking
+### Known limitations
+- 🟡 **No code signing** → SmartScreen warning on first install. Workaround: right-click installer → Properties → Unblock.
+- 🟡 **Agent detection works for Claude Code only.** Other CLI agents fall back to generic (no detection — terminal still works, just no visual ring).
+- 🟡 **Embedded browser** is iframe-based — works for localhost; external URLs (Google, etc.) that set `X-Frame-Options: DENY` open in default OS browser instead.
+- 🟡 **Single-window app.** Tear-off panes / multi-window not supported.
 
-Tab cwd auto-detects from PowerShell/cmd default prompt format (`PS X:\path>` / `X:\path>`) regex on PTY output. For custom prompts (oh-my-posh, starship), the app reads OSC 7 escape sequences (`\x1b]7;file://host/path\x07`) if your shell emits them.
+## Development
 
-To make starship emit OSC 7 automatically, add to your `~/.config/starship.toml`:
-
-```toml
-[character]
-success_symbol = "[➜](bold green)"
-```
-
-For PowerShell custom prompt, add to your `$PROFILE`:
-
-```powershell
-function global:Set-CwdOsc7 {
-  $cwd = (Get-Location).Path -replace '\\','/'
-  Write-Host -NoNewline ([char]27 + "]7;file://${env:COMPUTERNAME}/${cwd}" + [char]7)
-}
-$_origPrompt = Get-Command prompt
-function global:prompt { Set-CwdOsc7; & $_origPrompt }
-```
-
-## Project layout
-
+### Project layout
 ```
 wmux/
-├── src/                          # React frontend
+├── src/                              # React frontend
 │   ├── components/
-│   │   ├── terminal/             # xterm.js wrapper
-│   │   ├── sidebar/              # vertical tab list + git/agent dots
-│   │   ├── palette/              # Ctrl+K command palette
-│   │   └── browser/              # embedded iframe browser pane
-│   ├── stores/                   # Zustand stores
-│   ├── lib/                      # tauri IPC wrapper, cwd detection
-│   └── styles.css                # Tailwind v4 + dark theme
-├── src-tauri/                    # Rust backend
-│   ├── src/
-│   │   ├── pty.rs                # conpty wrapper
-│   │   ├── commands.rs           # PTY IPC handlers
-│   │   ├── agent.rs              # Claude Code JSONL watcher
-│   │   ├── metadata.rs           # git status + home dir
-│   │   └── persistence.rs        # JSON state + TOML config
-│   ├── Cargo.toml
-│   └── tauri.conf.json
-├── DECISIONS.md                  # locked design + rationale
-├── PROGRESS.md                   # session log + roadmap
-└── README.md                     # this file
+│   │   ├── terminal/                 # xterm.js wrapper + PaneTree
+│   │   ├── sidebar/                  # workspaces + tab list + cost widget
+│   │   ├── palette/                  # Ctrl+K command palette
+│   │   ├── mailbox/                  # cross-agent channels UI
+│   │   ├── cost/                     # cost tracker widget + modal
+│   │   ├── settings/                 # settings dialog
+│   │   ├── ssh/                      # SSH connect dialog
+│   │   └── browser/                  # embedded iframe pane
+│   ├── stores/                       # Zustand stores
+│   ├── lib/                          # Tauri IPC wrapper, cwd detection, pane tree ops
+│   └── styles.css                    # Tailwind v4 + dark theme
+├── src-tauri/                        # Rust backend
+│   └── src/
+│       ├── pty.rs                    # conpty wrapper
+│       ├── commands.rs               # PTY IPC handlers
+│       ├── agent.rs                  # Claude Code JSONL detection
+│       ├── mailbox.rs                # channels file persistence
+│       ├── cost.rs                   # Claude usage parser
+│       ├── ssh.rs                    # ssh.exe arg builder + ~/.ssh/config parser
+│       ├── metadata.rs               # git status + home dir
+│       ├── persistence.rs            # settings/state save/load
+│       └── tray.rs                   # system tray icon
+├── scripts/
+│   ├── gen-icon.py                   # regenerate app icon from PIL script
+│   └── gen-banner.py                 # regenerate README banner
+├── assets/                            # banner.png + screenshots/
+├── DECISIONS.md                       # locked design decisions
+└── PROGRESS.md                        # session log + roadmap
 ```
 
-## Known limitations (pre-alpha)
+### Build commands
 
-- **Detection only for Claude Code** locally. Other agents (aider, Cursor CLI, Codex CLI) → generic PTY regex adapter is planned but not implemented.
-- **SSH remote sessions** → not yet supported. cmux on macOS does this; wmux planned for v0.2.
-- **`needs-input` heuristic** is coarse — currently triggered only by `permission-mode` events. Future: parse assistant message `content[].type === "tool_use"` to detect waiting-for-approval more precisely.
-- **No code signing** → SmartScreen warning on first install. Workaround: right-click installer → Properties → Unblock → run.
-- **Embedded browser** is iframe-based — works for localhost preview, fails for sites that set `X-Frame-Options: DENY` (Google, GitHub, etc.). External URLs auto-open in default browser instead.
-- **Settings UI** not yet implemented. Settings file at `%APPDATA%\wmux\config.toml` can be edited manually.
-- **Multi-window** not supported (single-window app).
+```powershell
+bun run dev              # Vite dev server only (no Tauri shell)
+bun run tauri dev        # full app in dev mode (Tauri + Vite + Cargo)
+bun run build            # frontend production build only
+bun run tauri build      # full release installer
+```
 
-## Roadmap (post-MVP)
+### Regenerate assets
 
-- [ ] Full settings UI (schema-driven via zod + react-hook-form)
-- [ ] SSH remote workspaces (russh + key auth + TOFU)
-- [ ] Cost tracker (parse JSONL `usage` field, per-session token aggregate)
-- [ ] Listening port detection (windows-rs iphlpapi binding)
-- [ ] Auto-update via `tauri-plugin-updater` + GitHub Releases
-- [ ] Code signing via Azure Trusted Signing (~$10/month)
-- [ ] Generic PTY adapter for non-Claude agents
-- [ ] Scrollback persistence (LZ4-compressed per tab, current session)
-- [ ] Mention-me regex notifications (custom keyword → priority toast)
-- [ ] Custom themes / color schemes
-- [ ] Split panes (vertical/horizontal terminal split within tab)
+```powershell
+python scripts/gen-icon.py
+bun x tauri icon src-tauri/icons/source.png
+python scripts/gen-banner.py
+```
 
 ## License
 
-MIT. See [LICENSE](LICENSE).
+MIT — see [LICENSE](LICENSE).
 
 ## Acknowledgements
 
-- [cmux](https://github.com/manaflow-ai/cmux) — design inspiration (macOS original)
+- [`manaflow-ai/cmux`](https://github.com/manaflow-ai/cmux) — original macOS implementation, design inspiration
+- [`mkurman/cmux-windows`](https://github.com/mkurman/cmux-windows) — independent Windows port (command logs / session vault ideas)
 - [Tauri](https://tauri.app) — desktop runtime
 - [xterm.js](https://xtermjs.org) — terminal renderer
-- [conpty crate](https://crates.io/crates/conpty) — Windows ConPTY wrapper that actually works
+- [`conpty` crate](https://crates.io/crates/conpty) — Windows ConPTY wrapper that actually works in our setup

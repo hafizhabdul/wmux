@@ -6,6 +6,7 @@ import {
   FolderTree,
   Edit3,
   Trash2,
+  Server,
 } from "lucide-react";
 import * as ContextMenu from "@radix-ui/react-context-menu";
 import { useTerminalStore } from "@/stores/terminalStore";
@@ -197,7 +198,7 @@ export function Sidebar() {
         </button>
 
         {shellMenuOpen && shells && (
-          <div className="absolute right-2 top-full z-10 mt-1 w-48 rounded-md border border-border bg-popover py-1 shadow-lg">
+          <div className="absolute right-2 top-full z-10 mt-1 w-52 rounded-md border border-border bg-popover py-1 shadow-lg">
             {shells.map((s) => (
               <button
                 key={s.program}
@@ -209,6 +210,18 @@ export function Sidebar() {
                 {s.name}
               </button>
             ))}
+            <div className="my-1 h-px bg-border" />
+            <button
+              type="button"
+              onClick={() => {
+                setShellMenuOpen(false);
+                window.dispatchEvent(new CustomEvent("wmux:open-ssh"));
+              }}
+              className="flex w-full items-center gap-2 px-3 py-1.5 text-left font-mono text-xs text-popover-foreground hover:bg-accent hover:text-accent-foreground"
+            >
+              <Server className="size-3 text-primary/80" />
+              SSH remote...
+            </button>
           </div>
         )}
       </div>

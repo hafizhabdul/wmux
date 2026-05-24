@@ -235,3 +235,60 @@ export async function getCostTotal(): Promise<CostSummary> {
 export async function getCostSessions(limit = 20): Promise<SessionCost[]> {
   return invoke<SessionCost[]>("get_cost_sessions", { limit });
 }
+
+// ---- SSH remote ----
+
+export interface SshConfigEntry {
+  alias: string;
+  hostName: string | null;
+  user: string | null;
+  port: number | null;
+  identityFile: string | null;
+}
+
+export async function sshListConfigHosts(): Promise<SshConfigEntry[]> {
+  return invoke<SshConfigEntry[]>("ssh_list_config_hosts");
+}
+
+export async function sshCheckAvailable(): Promise<boolean> {
+  return invoke<boolean>("ssh_check_available");
+}
+
+export interface SshConnectionOpts {
+  host: string;
+  user: string;
+  port?: number | undefined;
+  keyPath?: string | undefined;
+  localForwards?: string[] | undefined;
+  extraArgs?: string[] | undefined;
+}
+
+/**
+ * Build a ShellInfo for an SSH connection. The resulting object can be passed
+ * to `addTab(shell)` — the regular PTY pipeline spawns ssh.exe with these args.
+ * No custom backend command needed; OpenSSH handles auth + known_hosts + tunnels.
+ */
+export function sshShellInfo(opts: SshConnectionOpts): ShellInfo {
+  const argv: string[] = ["-tt"];
+  if (opts.port && opts.port !== 22) {
+    argv.push("-p", String(opts.port));
+  }
+  if (opts.keyPath?.trim()) {
+    argv.push("-i", opts.keyPath.trim());
+  }
+  for (const fwd of opts.localForwards ?? []) {
+    if (fwd.trim()) argv.push("-L", fwd.trim());
+  }
+  argv.push("-o", "LogLevel=ERROR");
+  for (const a of opts.extraArgs ?? []) {
+    if (a.trim()) argv.push(a.trim());
+  }
+  argv.push(`${opts.user}@${opts.host}`);
+
+  return {
+    name: `ssh ${opts.user}@${opts.host}${opts.port && opts.port !== 22 ? `:${opts.port}` : ""}`,
+    program: "ssh.exe",
+    args: argv,
+    builtIn: false,
+  };
+}

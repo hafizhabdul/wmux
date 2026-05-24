@@ -9,6 +9,7 @@ import { BrowserPane } from "@/components/browser/BrowserPane";
 import { MailboxPanel } from "@/components/mailbox/MailboxPanel";
 import { CostDetailModal } from "@/components/cost/CostWidget";
 import { SettingsDialog } from "@/components/settings/SettingsDialog";
+import { SshConnectDialog } from "@/components/ssh/SshConnectDialog";
 import {
   listShells,
   getHomeDir,
@@ -33,6 +34,7 @@ export default function App() {
   const [mailboxOpen, setMailboxOpen] = useState(false);
   const [costOpen, setCostOpen] = useState(false);
   const [settingsOpen, setSettingsOpen] = useState(false);
+  const [sshOpen, setSshOpen] = useState(false);
 
   const { data: shells } = useQuery({
     queryKey: ["shells"],
@@ -265,15 +267,18 @@ export default function App() {
     const onOpenMailbox = () => setMailboxOpen(true);
     const onOpenCost = () => setCostOpen(true);
     const onOpenSettings = () => setSettingsOpen(true);
+    const onOpenSsh = () => setSshOpen(true);
     window.addEventListener("keydown", onKey, { capture: true });
     window.addEventListener("wmux:open-mailbox", onOpenMailbox);
     window.addEventListener("wmux:open-cost", onOpenCost);
     window.addEventListener("wmux:open-settings", onOpenSettings);
+    window.addEventListener("wmux:open-ssh", onOpenSsh);
     return () => {
       window.removeEventListener("keydown", onKey, { capture: true });
       window.removeEventListener("wmux:open-mailbox", onOpenMailbox);
       window.removeEventListener("wmux:open-cost", onOpenCost);
       window.removeEventListener("wmux:open-settings", onOpenSettings);
+      window.removeEventListener("wmux:open-ssh", onOpenSsh);
     };
   }, []);
 
@@ -336,6 +341,10 @@ export default function App() {
       <SettingsDialog
         open={settingsOpen}
         onClose={() => setSettingsOpen(false)}
+      />
+      <SshConnectDialog
+        open={sshOpen}
+        onClose={() => setSshOpen(false)}
       />
       <Sidebar />
       <div className="flex-1 overflow-hidden">

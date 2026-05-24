@@ -5,6 +5,7 @@ pub mod mailbox;
 pub mod metadata;
 pub mod persistence;
 pub mod pty;
+pub mod ssh;
 pub mod tray;
 
 use dashmap::DashMap;
@@ -86,6 +87,8 @@ pub fn run() {
             cost::get_cost_today,
             cost::get_cost_total,
             cost::get_cost_sessions,
+            ssh::ssh_list_config_hosts,
+            ssh::ssh_check_available,
         ])
         .run(tauri::generate_context!())
         .expect("error while running tauri application");

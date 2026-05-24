@@ -13,6 +13,7 @@ import {
   Hash,
   Settings as SettingsIcon,
   DollarSign,
+  Server,
 } from "lucide-react";
 import { useTerminalStore } from "@/stores/terminalStore";
 import { useBrowserStore } from "@/stores/browserStore";
@@ -125,6 +126,16 @@ export function CommandPalette() {
                 }
               />
             ))}
+            <PaletteItem
+              value="new ssh remote connection"
+              icon={<Server className="size-3.5" />}
+              label="New SSH connection..."
+              onSelect={() =>
+                runAndClose(() => {
+                  window.dispatchEvent(new CustomEvent("wmux:open-ssh"));
+                })
+              }
+            />
             {activeUiId && (
               <PaletteItem
                 value="close active tab"

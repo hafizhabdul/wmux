@@ -113,6 +113,7 @@ pub fn kill_pty(state: State<'_, AppState>, tab_id: String) -> Result<(), String
     Ok(())
 }
 
+
 #[derive(Serialize, Clone)]
 #[serde(rename_all = "camelCase")]
 pub struct ShellInfo {
