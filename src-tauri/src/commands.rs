@@ -139,11 +139,7 @@ pub fn list_shells() -> Vec<ShellInfo> {
         },
     ];
 
-    if std::process::Command::new("pwsh.exe")
-        .arg("-Version")
-        .output()
-        .is_ok()
-    {
+    if probe_console_cmd("pwsh.exe", &["-Version"]) {
         shells.push(ShellInfo {
             name: "PowerShell 7".into(),
             program: "pwsh.exe".into(),
@@ -167,11 +163,7 @@ pub fn list_shells() -> Vec<ShellInfo> {
         }
     }
 
-    if std::process::Command::new("wsl.exe")
-        .arg("--status")
-        .output()
-        .is_ok()
-    {
+    if probe_console_cmd("wsl.exe", &["--status"]) {
         shells.push(ShellInfo {
             name: "WSL".into(),
             program: "wsl.exe".into(),
@@ -181,4 +173,23 @@ pub fn list_shells() -> Vec<ShellInfo> {
     }
 
     shells
+}
+
+#[cfg(windows)]
+fn probe_console_cmd(program: &str, args: &[&str]) -> bool {
+    use std::os::windows::process::CommandExt;
+    const CREATE_NO_WINDOW: u32 = 0x0800_0000;
+    std::process::Command::new(program)
+        .args(args)
+        .creation_flags(CREATE_NO_WINDOW)
+        .output()
+        .is_ok()
+}
+
+#[cfg(not(windows))]
+fn probe_console_cmd(program: &str, args: &[&str]) -> bool {
+    std::process::Command::new(program)
+        .args(args)
+        .output()
+        .is_ok()
 }

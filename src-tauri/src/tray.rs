@@ -28,13 +28,16 @@ pub fn create_tray(app: &AppHandle) -> tauri::Result<()> {
             _ => {}
         })
         .on_tray_icon_event(|tray, event| {
+            // Left click: ALWAYS show + focus (don't toggle — toggle causes
+            // accidental hide/show cycles when user just wants to bring up
+            // the window). Use right-click menu's "Hide" to hide instead.
             if let TrayIconEvent::Click {
                 button: MouseButton::Left,
                 button_state: MouseButtonState::Up,
                 ..
             } = event
             {
-                toggle_main_window(tray.app_handle());
+                show_main_window(tray.app_handle());
             }
         })
         .build(app)?;
@@ -59,17 +62,3 @@ fn hide_main_window(app: &AppHandle) {
     }
 }
 
-fn toggle_main_window(app: &AppHandle) {
-    if let Some(w) = main_window(app) {
-        match w.is_visible() {
-            Ok(true) => {
-                let _ = w.hide();
-            }
-            _ => {
-                let _ = w.show();
-                let _ = w.unminimize();
-                let _ = w.set_focus();
-            }
-        }
-    }
-}

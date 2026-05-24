@@ -11,11 +11,30 @@ pub struct PersistedTab {
     pub shell_name: String,
     pub cwd: Option<String>,
     pub title: String,
+    #[serde(default)]
+    pub split_with_ui_id: Option<String>,
+    #[serde(default)]
+    pub split_direction: Option<String>,
+    #[serde(default)]
+    pub workspace_id: Option<String>,
+}
+
+#[derive(Serialize, Deserialize, Default, Clone)]
+#[serde(rename_all = "camelCase")]
+pub struct PersistedWorkspace {
+    pub id: String,
+    pub name: String,
+    #[serde(default)]
+    pub created_at: u64,
 }
 
 #[derive(Serialize, Deserialize, Default, Clone)]
 #[serde(rename_all = "camelCase")]
 pub struct AppPersistedState {
+    #[serde(default)]
+    pub workspaces: Vec<PersistedWorkspace>,
+    #[serde(default)]
+    pub active_workspace_id: Option<String>,
     pub tabs: Vec<PersistedTab>,
     pub active_ui_id: Option<String>,
 }

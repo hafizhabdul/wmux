@@ -7,18 +7,28 @@ import { cn } from "@/lib/utils";
 interface TabItemProps {
   tab: Tab;
   active: boolean;
+  /** Total number of panes in this tab's split tree (1 for unsplit). */
+  paneCount?: number | undefined;
   onActivate: () => void;
   onClose: () => void;
 }
 
-export function TabItem({ tab, active, onActivate, onClose }: TabItemProps) {
+export function TabItem({
+  tab,
+  active,
+  paneCount,
+  onActivate,
+  onClose,
+}: TabItemProps) {
   const { data: git } = useQuery({
     queryKey: ["git", tab.cwd ?? ""],
     queryFn: () => (tab.cwd ? getGitStatus(tab.cwd) : Promise.resolve(null)),
     enabled: !!tab.cwd,
-    refetchInterval: 5000,
-    staleTime: 4000,
-    refetchOnMount: true,
+    // Git branch rarely changes mid-session. Poll every 30s instead of 5s
+    // so we don't hammer `git rev-parse` (one subprocess per tab per refresh).
+    refetchInterval: 30_000,
+    staleTime: 25_000,
+    refetchOnMount: false,
   });
 
   return (
@@ -63,6 +73,14 @@ export function TabItem({ tab, active, onActivate, onClose }: TabItemProps) {
         }
       />
       <span className="flex-1 truncate">{tab.title}</span>
+      {paneCount && paneCount > 1 ? (
+        <span
+          className="rounded bg-primary/20 px-1 py-px font-mono text-[9px] text-primary leading-none"
+          title={`${paneCount} panes in this tab`}
+        >
+          {paneCount}
+        </span>
+      ) : null}
       {git && (
         <span
           className="flex items-center gap-0.5 text-[10px] text-muted-foreground/80"

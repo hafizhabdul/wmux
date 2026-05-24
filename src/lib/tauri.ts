@@ -106,9 +106,20 @@ export interface PersistedTab {
   shellName: string;
   cwd: string | null;
   title: string;
+  splitWithUiId?: string | null;
+  splitDirection?: "horizontal" | "vertical" | null;
+  workspaceId?: string | null;
+}
+
+export interface PersistedWorkspace {
+  id: string;
+  name: string;
+  createdAt: number;
 }
 
 export interface AppPersistedState {
+  workspaces?: PersistedWorkspace[];
+  activeWorkspaceId?: string | null;
   tabs: PersistedTab[];
   activeUiId: string | null;
 }

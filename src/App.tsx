@@ -1,7 +1,7 @@
-import { useEffect, useState } from "react";
+import { useEffect, useMemo, useState } from "react";
 import { Group, Panel, Separator } from "react-resizable-panels";
 import { Sidebar } from "@/components/sidebar/Sidebar";
-import { Terminal } from "@/components/terminal/Terminal";
+import { PaneTree, collectPanes } from "@/components/terminal/PaneTree";
 import { CommandPalette } from "@/components/palette/CommandPalette";
 import { BrowserPane } from "@/components/browser/BrowserPane";
 import {
@@ -12,16 +12,16 @@ import {
   type AppPersistedState,
 } from "@/lib/tauri";
 import { DEFAULT_TAB_CWD } from "@/lib/defaults";
-import { useTerminalStore, type Tab } from "@/stores/terminalStore";
+import { useTerminalStore, type Tab, type Workspace } from "@/stores/terminalStore";
 import { useBrowserStore } from "@/stores/browserStore";
 import { useQuery } from "@tanstack/react-query";
+import { cn } from "@/lib/utils";
 
 export default function App() {
   const tabs = useTerminalStore((s) => s.tabs);
   const activeUiId = useTerminalStore((s) => s.activeUiId);
+  const activeWorkspaceId = useTerminalStore((s) => s.activeWorkspaceId);
   const addTab = useTerminalStore((s) => s.addTab);
-  const setBackendTabId = useTerminalStore((s) => s.setBackendTabId);
-  const setTabExited = useTerminalStore((s) => s.setTabExited);
   const hydrate = useTerminalStore((s) => s.hydrate);
   const [hydrated, setHydrated] = useState(false);
 
@@ -36,29 +36,63 @@ export default function App() {
     staleTime: Infinity,
   });
 
-  // M3: Hydrate persisted tabs on boot
+  // M3: Hydrate persisted state on boot. Migrates old states with no
+  // workspaces to a default workspace containing all tabs.
   useEffect(() => {
     loadState()
       .then((s) => {
-        if (s && s.tabs.length > 0) {
-          const restoredTabs: Tab[] = s.tabs.map((pt) => ({
-            uiId: pt.uiId,
-            tabId: null,
-            shell: {
-              name: pt.shellName,
-              program: pt.shellProgram,
-              args: pt.shellArgs,
-              builtIn: false,
-            },
-            cwd: pt.cwd ?? undefined,
-            title: pt.title,
-            createdAt: Date.now(),
-            exited: false,
-            agentState: null,
-            sessionId: null,
-          }));
-          hydrate(restoredTabs, s.activeUiId);
-        }
+        if (!s) return;
+
+        const DEFAULT_WS_ID = "default";
+        const defaultWs: Workspace = {
+          id: DEFAULT_WS_ID,
+          name: "Workspace 1",
+          createdAt: Date.now(),
+        };
+
+        const workspaces: Workspace[] =
+          s.workspaces && s.workspaces.length > 0
+            ? s.workspaces.map((w) => ({
+                id: w.id,
+                name: w.name,
+                createdAt: w.createdAt,
+              }))
+            : [defaultWs];
+
+        const activeWorkspaceId =
+          s.activeWorkspaceId && workspaces.some((w) => w.id === s.activeWorkspaceId)
+            ? s.activeWorkspaceId
+            : (workspaces[0]?.id ?? DEFAULT_WS_ID);
+
+        const restoredTabs: Tab[] = s.tabs.map((pt) => ({
+          uiId: pt.uiId,
+          tabId: null,
+          shell: {
+            name: pt.shellName,
+            program: pt.shellProgram,
+            args: pt.shellArgs,
+            builtIn: false,
+          },
+          cwd: pt.cwd ?? undefined,
+          title: pt.title,
+          createdAt: Date.now(),
+          exited: false,
+          agentState: null,
+          sessionId: null,
+          splitWithUiId: pt.splitWithUiId ?? null,
+          splitDirection: pt.splitDirection ?? null,
+          workspaceId:
+            pt.workspaceId && workspaces.some((w) => w.id === pt.workspaceId)
+              ? pt.workspaceId
+              : (workspaces[0]?.id ?? DEFAULT_WS_ID),
+        }));
+
+        hydrate({
+          workspaces,
+          activeWorkspaceId,
+          tabs: restoredTabs,
+          activeUiId: s.activeUiId,
+        });
       })
       .catch((e) => console.error("hydrate failed", e))
       .finally(() => setHydrated(true));
@@ -71,6 +105,12 @@ export default function App() {
     const persist = () => {
       const state = useTerminalStore.getState();
       const payload: AppPersistedState = {
+        workspaces: state.workspaces.map((w) => ({
+          id: w.id,
+          name: w.name,
+          createdAt: w.createdAt,
+        })),
+        activeWorkspaceId: state.activeWorkspaceId,
         tabs: state.tabs
           .filter((t) => !t.exited)
           .map((t) => ({
@@ -80,6 +120,9 @@ export default function App() {
             shellName: t.shell.name,
             cwd: t.cwd ?? null,
             title: t.title,
+            splitWithUiId: t.splitWithUiId,
+            splitDirection: t.splitDirection,
+            workspaceId: t.workspaceId,
           })),
         activeUiId: state.activeUiId,
       };
@@ -99,28 +142,47 @@ export default function App() {
     };
   }, [hydrated]);
 
-  // Auto-spawn first tab if none after hydration
+  // Auto-spawn first tab in active workspace if none after hydration
   useEffect(() => {
     if (!hydrated) return;
     if (!shells || shells.length === 0) return;
-    if (tabs.length === 0 && shells[0]) {
+    const wsHasTab = tabs.some((t) => t.workspaceId === activeWorkspaceId);
+    if (!wsHasTab && shells[0]) {
       addTab(shells[0], DEFAULT_TAB_CWD ?? home?.path);
     }
-  }, [hydrated, shells, tabs.length, addTab, home?.path]);
+  }, [hydrated, shells, tabs, activeWorkspaceId, addTab, home?.path]);
 
-  // Global keyboard shortcuts: Ctrl+Tab next, Ctrl+Shift+Tab prev
+  // Global keyboard shortcuts:
+  //   Ctrl+Tab next, Ctrl+Shift+Tab prev
+  //   Ctrl+Shift+D split active tab horizontally
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => {
-      if (!e.ctrlKey || e.key !== "Tab") return;
       const store = useTerminalStore.getState();
-      if (store.tabs.length < 2) return;
-      e.preventDefault();
-      e.stopPropagation();
-      const idx = store.tabs.findIndex((t) => t.uiId === store.activeUiId);
-      const next = e.shiftKey
-        ? store.tabs[(idx - 1 + store.tabs.length) % store.tabs.length]
-        : store.tabs[(idx + 1) % store.tabs.length];
-      if (next) store.setActiveTab(next.uiId);
+
+      // Ctrl+Tab / Ctrl+Shift+Tab — switch tab
+      if (e.ctrlKey && e.key === "Tab") {
+        if (store.tabs.length < 2) return;
+        e.preventDefault();
+        e.stopPropagation();
+        const idx = store.tabs.findIndex((t) => t.uiId === store.activeUiId);
+        const next = e.shiftKey
+          ? store.tabs[(idx - 1 + store.tabs.length) % store.tabs.length]
+          : store.tabs[(idx + 1) % store.tabs.length];
+        if (next) store.setActiveTab(next.uiId);
+        return;
+      }
+
+      // Ctrl+D (no shift) — split right (horizontal panels left|right)
+      // Ctrl+Shift+D — split down (vertical panels top|bottom)
+      // Matches cmux-windows convention.
+      if (e.ctrlKey && (e.key === "D" || e.key === "d")) {
+        if (!store.activeUiId) return;
+        e.preventDefault();
+        e.stopPropagation();
+        const direction = e.shiftKey ? "vertical" : "horizontal";
+        store.splitTab(store.activeUiId, direction);
+        return;
+      }
     };
     window.addEventListener("keydown", onKey, { capture: true });
     return () =>
@@ -129,9 +191,24 @@ export default function App() {
 
   const browserVisible = useBrowserStore((s) => s.visible);
 
+  // Identify "root" tabs in the active workspace: tabs that no other tab
+  // points to via splitWithUiId. Each root represents a pane tree to render.
+  const rootTabs: Tab[] = useMemo(() => {
+    const wsTabs = tabs.filter((t) => t.workspaceId === activeWorkspaceId);
+    return wsTabs.filter(
+      (t) => !wsTabs.some((other) => other.splitWithUiId === t.uiId),
+    );
+  }, [tabs, activeWorkspaceId]);
+
+  // A root is "active" if any pane in its tree is the active uiId.
+  const isRootActive = (root: Tab): boolean => {
+    const panes = collectPanes(root, tabs);
+    return panes.some((p) => p.uiId === activeUiId);
+  };
+
   const renderTerminalArea = () => (
     <section className="relative h-full w-full overflow-hidden">
-      {tabs.length === 0 ? (
+      {rootTabs.length === 0 ? (
         <div className="flex h-full items-center justify-center font-mono text-sm text-muted-foreground">
           {!hydrated
             ? "Restoring tabs..."
@@ -142,17 +219,20 @@ export default function App() {
                 : "No active tab"}
         </div>
       ) : (
-        tabs.map((tab) => (
-          <Terminal
-            key={tab.uiId}
-            uiId={tab.uiId}
-            shell={tab.shell}
-            cwd={tab.cwd}
-            active={tab.uiId === activeUiId}
-            onReady={(tabId) => setBackendTabId(tab.uiId, tabId)}
-            onExit={() => setTabExited(tab.uiId)}
-          />
-        ))
+        rootTabs.map((root) => {
+          const isActive = isRootActive(root);
+          return (
+            <div
+              key={root.uiId}
+              className={cn(
+                "absolute inset-0",
+                isActive ? "block" : "hidden",
+              )}
+            >
+              <PaneTree root={root} active={isActive} />
+            </div>
+          );
+        })
       )}
     </section>
   );

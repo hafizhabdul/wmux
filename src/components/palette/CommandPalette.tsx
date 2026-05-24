@@ -9,6 +9,7 @@ import {
   Terminal as TerminalIcon,
   Globe,
   FolderOpen,
+  Columns2,
 } from "lucide-react";
 import { useTerminalStore } from "@/stores/terminalStore";
 import { useBrowserStore } from "@/stores/browserStore";
@@ -26,6 +27,14 @@ export function CommandPalette() {
   const addTab = useTerminalStore((s) => s.addTab);
   const removeTab = useTerminalStore((s) => s.removeTab);
   const setActiveTab = useTerminalStore((s) => s.setActiveTab);
+  const splitTab = useTerminalStore((s) => s.splitTab);
+  const unsplitTab = useTerminalStore((s) => s.unsplitTab);
+
+  const activeTab = tabs.find((t) => t.uiId === activeUiId);
+  const activeIsSplit =
+    !!activeTab &&
+    (!!activeTab.splitWithUiId ||
+      tabs.some((t) => t.splitWithUiId === activeUiId));
 
   const { data: shells } = useQuery({
     queryKey: ["shells"],
@@ -124,6 +133,36 @@ export function CommandPalette() {
                 icon={<X className="size-3.5" />}
                 label="Close active tab"
                 onSelect={() => runAndClose(() => removeTab(activeUiId))}
+              />
+            )}
+            {activeUiId && !activeIsSplit && (
+              <>
+                <PaletteItem
+                  value="split right pane"
+                  icon={<Columns2 className="size-3.5" />}
+                  label="Split right"
+                  shortcut="Ctrl+D"
+                  onSelect={() =>
+                    runAndClose(() => splitTab(activeUiId, "horizontal"))
+                  }
+                />
+                <PaletteItem
+                  value="split down pane"
+                  icon={<Columns2 className="size-3.5 rotate-90" />}
+                  label="Split down"
+                  shortcut="Ctrl+Shift+D"
+                  onSelect={() =>
+                    runAndClose(() => splitTab(activeUiId, "vertical"))
+                  }
+                />
+              </>
+            )}
+            {activeUiId && activeIsSplit && (
+              <PaletteItem
+                value="unsplit pane"
+                icon={<Columns2 className="size-3.5" />}
+                label="Unsplit (separate panes back to tabs)"
+                onSelect={() => runAndClose(() => unsplitTab(activeUiId))}
               />
             )}
             {tabs.length > 1 && (

@@ -3,6 +3,15 @@ use std::time::Duration;
 use tokio::process::Command;
 use tokio::time::timeout;
 
+#[cfg(windows)]
+use std::os::windows::process::CommandExt;
+
+/// Windows: prevent console window flash when spawning console subprocesses
+/// from this GUI app. Without this flag, git/wsl/cmd briefly pop a black
+/// console box every invocation — looks like the terminal is flickering.
+#[cfg(windows)]
+const CREATE_NO_WINDOW: u32 = 0x0800_0000;
+
 #[derive(Serialize, Clone)]
 #[serde(rename_all = "camelCase")]
 pub struct GitStatus {
@@ -29,12 +38,11 @@ pub async fn get_git_status(cwd: String) -> Option<GitStatus> {
 }
 
 async fn run_git(cwd: &str, args: &[&str]) -> Option<String> {
-    let output = Command::new("git")
-        .args(args)
-        .current_dir(cwd)
-        .output()
-        .await
-        .ok()?;
+    let mut cmd = Command::new("git");
+    cmd.args(args).current_dir(cwd);
+    #[cfg(windows)]
+    cmd.creation_flags(CREATE_NO_WINDOW);
+    let output = cmd.output().await.ok()?;
     if !output.status.success() {
         return None;
     }

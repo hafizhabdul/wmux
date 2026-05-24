@@ -26,10 +26,31 @@ pub fn run() {
         .init();
 
     tauri::Builder::default()
+        // Single-instance: if user launches wmux while one is already running,
+        // bring the existing window to focus instead of spawning a duplicate.
+        .plugin(tauri_plugin_single_instance::init(|app, _argv, _cwd| {
+            use tauri::Manager;
+            if let Some(window) = app.get_webview_window("main") {
+                let _ = window.show();
+                let _ = window.unminimize();
+                let _ = window.set_focus();
+            }
+        }))
         .plugin(tauri_plugin_opener::init())
         .manage(AppState::default())
         .setup(|app| {
             tray::create_tray(app.handle())?;
+            // Auto-open devtools for v0.1.0 debugging release binary.
+            // TODO: gate behind WMUX_DEBUG env var or remove in v0.2.
+            #[cfg(any(debug_assertions, feature = "devtools"))]
+            {
+                use tauri::Manager;
+                if std::env::var("WMUX_DEVTOOLS").is_ok() {
+                    if let Some(w) = app.get_webview_window("main") {
+                        w.open_devtools();
+                    }
+                }
+            }
             Ok(())
         })
         .on_window_event(|window, event| {
