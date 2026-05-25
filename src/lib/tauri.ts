@@ -251,6 +251,15 @@ export async function sshListConfigHosts(): Promise<SshConfigEntry[]> {
   return invoke<SshConfigEntry[]>("ssh_list_config_hosts");
 }
 
+export interface KnownHost {
+  host: string;
+  port: number;
+}
+
+export async function sshListKnownHosts(): Promise<KnownHost[]> {
+  return invoke<KnownHost[]>("ssh_list_known_hosts");
+}
+
 export async function sshCheckAvailable(): Promise<boolean> {
   return invoke<boolean>("ssh_check_available");
 }

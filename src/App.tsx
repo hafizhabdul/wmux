@@ -251,9 +251,13 @@ export default function App() {
         } catch (e) {
           console.error("sendNotification failed", e);
         }
-        // Try to focus the tab in UI
+        // Focus the matching tab. The event carries the *backend* PTY id, but
+        // setActiveTab expects the UI leaf id — map via tabs before setting,
+        // else activeUiId points at nothing and the whole area goes blank.
         try {
-          useTerminalStore.getState().setActiveTab(tabId);
+          const store = useTerminalStore.getState();
+          const match = store.tabs.find((t) => t.tabId === tabId);
+          if (match) store.setActiveTab(match.uiId);
         } catch {}
       });
     })();
@@ -329,6 +333,29 @@ export default function App() {
         e.preventDefault();
         e.stopPropagation();
         setHelpOpen((v) => !v);
+        return;
+      }
+
+      // Ctrl+= / Ctrl++ — zoom in; Ctrl+- — zoom out; Ctrl+0 — reset.
+      // fontSize is a global setting; every Terminal subscribes and re-fits.
+      if (e.ctrlKey && (e.key === "=" || e.key === "+")) {
+        e.preventDefault();
+        e.stopPropagation();
+        const s = useSettingsStore.getState();
+        s.update({ fontSize: Math.min(32, s.fontSize + 1) });
+        return;
+      }
+      if (e.ctrlKey && (e.key === "-" || e.key === "_")) {
+        e.preventDefault();
+        e.stopPropagation();
+        const s = useSettingsStore.getState();
+        s.update({ fontSize: Math.max(8, s.fontSize - 1) });
+        return;
+      }
+      if (e.ctrlKey && e.key === "0") {
+        e.preventDefault();
+        e.stopPropagation();
+        useSettingsStore.getState().update({ fontSize: 13 });
         return;
       }
     };
@@ -425,19 +452,23 @@ export default function App() {
       />
       <Sidebar />
       <div className="flex-1 overflow-hidden">
-        {browserVisible ? (
-          <Group orientation="horizontal" className="h-full w-full flex">
-            <Panel defaultSize={60} minSize={30} className="overflow-hidden">
-              {renderTerminalArea()}
-            </Panel>
+        {/* Group is ALWAYS mounted; only the browser Panel/Separator toggle.
+            Keeping the terminal Panel as a stable first child means its
+            Terminals never unmount when the browser opens/closes — otherwise
+            toggling would tear down every PTY (killed all sessions). */}
+        <Group orientation="horizontal" className="h-full w-full flex">
+          <Panel id="terminal-area" minSize={30} className="overflow-hidden">
+            {renderTerminalArea()}
+          </Panel>
+          {browserVisible && (
             <Separator className="w-px shrink-0 bg-border hover:bg-primary/40 transition-colors cursor-col-resize" />
-            <Panel defaultSize={40} minSize={20} className="overflow-hidden">
+          )}
+          {browserVisible && (
+            <Panel id="browser-pane" defaultSize={40} minSize={20} className="overflow-hidden">
               <BrowserPane />
             </Panel>
-          </Group>
-        ) : (
-          renderTerminalArea()
-        )}
+          )}
+        </Group>
       </div>
     </main>
   );

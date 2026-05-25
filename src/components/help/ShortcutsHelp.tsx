@@ -47,6 +47,14 @@ const GROUPS: Group[] = [
     ],
   },
   {
+    label: "Font zoom",
+    shortcuts: [
+      { keys: ["Ctrl", "="], action: "Increase terminal font size" },
+      { keys: ["Ctrl", "-"], action: "Decrease terminal font size" },
+      { keys: ["Ctrl", "0"], action: "Reset font size to default (13px)" },
+    ],
+  },
+  {
     label: "App",
     shortcuts: [
       {

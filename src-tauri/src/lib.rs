@@ -43,6 +43,7 @@ pub fn run() {
             }
         }))
         .plugin(tauri_plugin_opener::init())
+        .plugin(tauri_plugin_dialog::init())
         .plugin(tauri_plugin_notification::init())
         // Persists window size/position to %APPDATA%\{identifier}\.window-state
         // and restores on next launch.
@@ -95,6 +96,7 @@ pub fn run() {
             cost::get_cost_total,
             cost::get_cost_sessions,
             ssh::ssh_list_config_hosts,
+            ssh::ssh_list_known_hosts,
             ssh::ssh_check_available,
             mention::set_mention_keywords,
         ])

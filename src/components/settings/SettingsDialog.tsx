@@ -2,6 +2,7 @@ import { useEffect, useState } from "react";
 import { Settings as SettingsIcon, X, Save, FolderOpen, Palette } from "lucide-react";
 import { openDataDir, type Settings } from "@/lib/tauri";
 import { openPath } from "@tauri-apps/plugin-opener";
+import { open as openDialog } from "@tauri-apps/plugin-dialog";
 import { cn } from "@/lib/utils";
 import { useSettingsStore } from "@/stores/settingsStore";
 import { THEMES } from "@/lib/themes";
@@ -73,6 +74,20 @@ export function SettingsDialog({ open, onClose }: SettingsDialogProps) {
       console.error("save settings failed", e);
     } finally {
       setSaving(false);
+    }
+  };
+
+  const handleBrowseCwd = async () => {
+    try {
+      const picked = await openDialog({
+        directory: true,
+        multiple: false,
+        title: "Pick default working directory",
+        ...(draft?.defaultCwd ? { defaultPath: draft.defaultCwd } : {}),
+      });
+      if (typeof picked === "string") update("defaultCwd", picked);
+    } catch (e) {
+      console.error("folder picker failed", e);
     }
   };
 
@@ -197,15 +212,25 @@ export function SettingsDialog({ open, onClose }: SettingsDialogProps) {
                   label="Default working directory"
                   hint="New tabs open in this directory. Leave empty to use home."
                 >
-                  <input
-                    type="text"
-                    value={draft.defaultCwd ?? ""}
-                    onChange={(e) =>
-                      update("defaultCwd", e.target.value || null)
-                    }
-                    placeholder="D:\HAFIZH_MIGRASI\KODING HAFIZH"
-                    className="w-full rounded bg-secondary px-2 py-1 font-mono text-xs outline-none focus:ring-1 focus:ring-primary"
-                  />
+                  <div className="flex items-center gap-2">
+                    <input
+                      type="text"
+                      value={draft.defaultCwd ?? ""}
+                      onChange={(e) =>
+                        update("defaultCwd", e.target.value || null)
+                      }
+                      placeholder="D:\HAFIZH_MIGRASI\KODING HAFIZH"
+                      className="w-full rounded bg-secondary px-2 py-1 font-mono text-xs outline-none focus:ring-1 focus:ring-primary"
+                    />
+                    <button
+                      type="button"
+                      onClick={handleBrowseCwd}
+                      className="flex shrink-0 items-center gap-1.5 rounded bg-secondary px-3 py-1 font-mono text-xs hover:bg-accent"
+                    >
+                      <FolderOpen className="size-3.5" />
+                      Browse
+                    </button>
+                  </div>
                 </Field>
                 <Field
                   label="Scrollback lines"

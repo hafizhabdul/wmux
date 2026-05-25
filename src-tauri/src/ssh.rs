@@ -153,6 +153,67 @@ pub fn ssh_list_config_hosts() -> Vec<SshConfigEntry> {
     entries
 }
 
+/// A host previously connected to, read from ~/.ssh/known_hosts.
+#[derive(Serialize, Clone, Debug, Default)]
+#[serde(rename_all = "camelCase")]
+pub struct KnownHost {
+    pub host: String,
+    pub port: u16,
+}
+
+/// List unique hosts from ~/.ssh/known_hosts as quick-connect suggestions.
+/// Skips hashed entries (`|1|...`, written when HashKnownHosts=yes) since the
+/// real hostname can't be recovered from those. Parses `[host]:port` and bare
+/// `host` forms, dedups, and drops obvious non-SSH git hosts is intentionally
+/// NOT done — users may want to ssh github too.
+#[tauri::command]
+pub fn ssh_list_known_hosts() -> Vec<KnownHost> {
+    let Ok(home) = std::env::var("USERPROFILE") else { return vec![] };
+    let path = PathBuf::from(home).join(".ssh").join("known_hosts");
+    let Ok(content) = std::fs::read_to_string(&path) else { return vec![] };
+
+    let mut seen: std::collections::HashSet<(String, u16)> = std::collections::HashSet::new();
+    let mut out: Vec<KnownHost> = vec![];
+
+    for raw in content.lines() {
+        let line = raw.trim();
+        if line.is_empty() || line.starts_with('#') {
+            continue;
+        }
+        // First whitespace-delimited field is the host spec (may be
+        // comma-separated host list, e.g. "host1,host2 ssh-ed25519 AAAA...").
+        let Some(host_field) = line.split_whitespace().next() else { continue };
+        // Skip hashed entries — opaque, can't display a real hostname.
+        if host_field.starts_with("|1|") || host_field.starts_with('|') {
+            continue;
+        }
+        for spec in host_field.split(',') {
+            let spec = spec.trim();
+            if spec.is_empty() {
+                continue;
+            }
+            // Forms: "[host]:port", "[host]", "host:port" (rare), "host".
+            let (host, port) = if let Some(rest) = spec.strip_prefix('[') {
+                // "[host]:port" or "[host]"
+                if let Some((h, p)) = rest.split_once("]:") {
+                    (h.to_string(), p.parse::<u16>().unwrap_or(22))
+                } else {
+                    (rest.trim_end_matches(']').to_string(), 22u16)
+                }
+            } else {
+                (spec.to_string(), 22u16)
+            };
+            if host.is_empty() {
+                continue;
+            }
+            if seen.insert((host.clone(), port)) {
+                out.push(KnownHost { host, port });
+            }
+        }
+    }
+    out
+}
+
 #[tauri::command]
 pub fn ssh_check_available() -> bool {
     // Cheap check: is ssh.exe on PATH or at the well-known Windows location?

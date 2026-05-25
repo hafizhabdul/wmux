@@ -4,6 +4,7 @@ import { useQuery } from "@tanstack/react-query";
 import {
   sshCheckAvailable,
   sshListConfigHosts,
+  sshListKnownHosts,
   sshShellInfo,
   type SshConfigEntry,
 } from "@/lib/tauri";
@@ -31,6 +32,12 @@ export function SshConnectDialog({ open, onClose }: SshConnectDialogProps) {
   const { data: configHosts = [] } = useQuery({
     queryKey: ["ssh", "config-hosts"],
     queryFn: sshListConfigHosts,
+    enabled: open,
+    staleTime: 60_000,
+  });
+  const { data: knownHosts = [] } = useQuery({
+    queryKey: ["ssh", "known-hosts"],
+    queryFn: sshListKnownHosts,
     enabled: open,
     staleTime: 60_000,
   });
@@ -90,6 +97,11 @@ export function SshConnectDialog({ open, onClose }: SshConnectDialogProps) {
     if (entry.identityFile) setKeyPath(entry.identityFile);
   };
 
+  const populateFromKnown = (host: string, port: number) => {
+    setHost(host);
+    setPort(String(port));
+  };
+
   if (!open) return null;
 
   return (
@@ -121,11 +133,11 @@ export function SshConnectDialog({ open, onClose }: SshConnectDialogProps) {
         )}
 
         <div className="flex flex-1 overflow-hidden">
-          <aside className="flex w-56 shrink-0 flex-col border-r border-border bg-card/30">
+          <aside className="flex w-56 shrink-0 flex-col border-r border-border bg-card/30 overflow-y-auto">
             <div className="border-b border-border px-3 py-2 font-mono text-[10px] uppercase tracking-wider text-muted-foreground/60">
               From ~/.ssh/config
             </div>
-            <ul className="flex-1 overflow-y-auto p-1">
+            <ul className="p-1">
               {configHosts.length === 0 ? (
                 <li className="px-2 py-3 font-mono text-[11px] text-muted-foreground">
                   No hosts in ~/.ssh/config
@@ -144,6 +156,34 @@ export function SshConnectDialog({ open, onClose }: SshConnectDialogProps) {
                         {h.hostName ?? h.alias}
                         {h.port && h.port !== 22 ? `:${h.port}` : ""}
                       </span>
+                    </button>
+                  </li>
+                ))
+              )}
+            </ul>
+
+            <div className="border-y border-border px-3 py-2 font-mono text-[10px] uppercase tracking-wider text-muted-foreground/60">
+              Recently connected
+            </div>
+            <ul className="p-1">
+              {knownHosts.length === 0 ? (
+                <li className="px-2 py-3 font-mono text-[11px] text-muted-foreground">
+                  No hosts in ~/.ssh/known_hosts
+                </li>
+              ) : (
+                knownHosts.map((h) => (
+                  <li key={`${h.host}:${h.port}`}>
+                    <button
+                      type="button"
+                      onClick={() => populateFromKnown(h.host, h.port)}
+                      className="flex w-full items-center justify-between gap-2 rounded px-2 py-1.5 text-left font-mono text-[11px] hover:bg-accent/50"
+                    >
+                      <span className="text-foreground truncate">{h.host}</span>
+                      {h.port !== 22 && (
+                        <span className="text-[10px] text-muted-foreground/70">
+                          :{h.port}
+                        </span>
+                      )}
                     </button>
                   </li>
                 ))
