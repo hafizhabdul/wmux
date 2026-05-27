@@ -6,6 +6,35 @@ versioning follows [SemVer](https://semver.org/spec/v2.0.0.html).
 
 ## [Unreleased]
 
+### Added
+- **Remote access from your phone over Tailscale** — a tiny HTTP server bound
+  only to the machine's tailnet IP (`100.64.0.0/10`), token-protected. From a
+  phone on the same tailnet you see every tab's live agent state and type
+  replies straight into the real PTY session (multi-line via bracketed paste).
+  Terminal output is rendered through a headless emulator (`vt100`) so the phone
+  shows the actual screen, not a raw escape-code stream. Opt-in toggle + copyable
+  URL in Settings → Remote (phone). Default off.
+- **Move tab to another workspace** — right-click a tab in the sidebar → *Move to
+  workspace*. Sessions keep running across the move.
+- Terminal font zoom — Ctrl+= / Ctrl+- / Ctrl+0 (reset), applies live to all panes
+- Theme presets (Dracula, Tokyo Night, Gruvbox, Nord, Catppuccin Mocha, One Dark,
+  Solarized Dark, wmux-default) with live preview in Settings → Appearance
+- Folder picker (Browse button) for the default working directory in Settings
+- SSH "Recently connected" — quick-connect list built from `~/.ssh/known_hosts`
+
+### Fixed
+- **Workspace assignment now persists across restarts.** The backend persistence
+  schema was missing the `tabGroups` field, so every save silently dropped which
+  workspace each tab belonged to — on restart all tabs collapsed into the top
+  workspace. Root is now stored verbatim, so layout + workspace stick.
+- **WebView reload no longer kills sessions.** Ctrl+R / Ctrl+Shift+R / F5 and the
+  native right-click menu (Refresh/Inspect) reloaded the whole frontend, orphaning
+  live PTY sessions and reshuffling tabs. Reload keys are blocked (Ctrl+R still
+  reaches the terminal for reverse-search) and the native context menu is disabled.
+- Switching workspaces, opening the browser pane, and mention notifications could
+  unmount terminals and kill Claude PTY sessions — terminals now stay mounted
+  (hidden via CSS) instead of being conditionally rendered.
+
 ## [0.1.0] — 2026-05-24
 
 Initial release.

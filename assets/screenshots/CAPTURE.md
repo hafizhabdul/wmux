@@ -122,6 +122,23 @@ Alt shot: pick a vivid theme (e.g. Dracula), close Settings, and capture the act
 
 ---
 
+## `10-remote-phone.png`
+**What:** The phone remote page open in mobile Safari, showing the rendered
+terminal + reply box.
+
+**Setup:**
+1. Settings → Remote (phone) → **Enable** → Save. Copy the URL.
+2. On your iPhone (same Tailscale account), open the URL in Safari.
+3. Tap a tab that has Claude running → the rendered screen + key buttons +
+   "Type a prompt" box are visible.
+4. Take an iOS screenshot (Side + Volume Up). Crop the Safari chrome if you want
+   a cleaner shot, or leave it to show it's genuinely on a phone.
+
+Alt: capture the tab-list view first (colored state dots per tab) — it reads as
+"glanceable agent state, now on mobile."
+
+---
+
 ## Optional: animated demo
 
 A short (10-20s) GIF showing the agent state ring flipping blue → green is the

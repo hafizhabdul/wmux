@@ -28,6 +28,21 @@ pub struct PersistedWorkspace {
     pub created_at: u64,
 }
 
+/// A sidebar "tab" = a pane tree pinned to one workspace. The `root` is an
+/// opaque serialized pane tree (shape owned by the frontend) — stored verbatim
+/// so we never drop layout/workspace info on the round-trip.
+#[derive(Serialize, Deserialize, Default, Clone)]
+#[serde(rename_all = "camelCase")]
+pub struct PersistedTabGroup {
+    pub id: String,
+    pub workspace_id: String,
+    pub root: serde_json::Value,
+    #[serde(default)]
+    pub title: Option<String>,
+    #[serde(default)]
+    pub created_at: u64,
+}
+
 #[derive(Serialize, Deserialize, Default, Clone)]
 #[serde(rename_all = "camelCase")]
 pub struct AppPersistedState {
@@ -36,6 +51,9 @@ pub struct AppPersistedState {
     #[serde(default)]
     pub active_workspace_id: Option<String>,
     pub tabs: Vec<PersistedTab>,
+    /// New tree-based layout. Absent in legacy files (frontend migrates those).
+    #[serde(default)]
+    pub tab_groups: Vec<PersistedTabGroup>,
     pub active_ui_id: Option<String>,
 }
 

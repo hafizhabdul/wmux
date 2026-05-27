@@ -26,6 +26,7 @@ export function Sidebar() {
   const addWorkspace = useTerminalStore((s) => s.addWorkspace);
   const removeWorkspace = useTerminalStore((s) => s.removeWorkspace);
   const renameWorkspace = useTerminalStore((s) => s.renameWorkspace);
+  const moveGroupToWorkspace = useTerminalStore((s) => s.moveGroupToWorkspace);
 
   const tabs = useTerminalStore((s) => s.tabs);
   const activeUiId = useTerminalStore((s) => s.activeUiId);
@@ -247,16 +248,61 @@ export function Sidebar() {
                 !!activeUiId && leafUiIds.includes(activeUiId);
               return (
                 <li key={group.id}>
-                  <TabItem
-                    tab={firstLeaf}
-                    active={isActive}
-                    paneCount={paneCount}
-                    onActivate={() => setActiveTab(firstLeaf.uiId)}
-                    onClose={() => {
-                      // Close all panes in this group
-                      for (const id of leafUiIds) removeTab(id);
-                    }}
-                  />
+                  <ContextMenu.Root>
+                    <ContextMenu.Trigger asChild>
+                      <div>
+                        <TabItem
+                          tab={firstLeaf}
+                          active={isActive}
+                          paneCount={paneCount}
+                          onActivate={() => setActiveTab(firstLeaf.uiId)}
+                          onClose={() => {
+                            // Close all panes in this group
+                            for (const id of leafUiIds) removeTab(id);
+                          }}
+                        />
+                      </div>
+                    </ContextMenu.Trigger>
+                    <ContextMenu.Portal>
+                      <ContextMenu.Content
+                        className="z-50 min-w-[180px] overflow-hidden rounded-md border border-border bg-popover p-1 font-mono text-xs text-popover-foreground shadow-xl"
+                        collisionPadding={8}
+                      >
+                        <div className="px-2 py-1 text-[10px] uppercase tracking-wider text-muted-foreground/60">
+                          Move to workspace
+                        </div>
+                        {workspaces
+                          .filter((w) => w.id !== group.workspaceId)
+                          .map((w) => (
+                            <ContextMenu.Item
+                              key={w.id}
+                              onSelect={() =>
+                                moveGroupToWorkspace(group.id, w.id)
+                              }
+                              className="flex cursor-pointer select-none items-center gap-2 rounded px-2 py-1.5 outline-none text-popover-foreground data-[highlighted]:bg-accent"
+                            >
+                              <FolderTree className="size-3.5 text-muted-foreground" />
+                              <span className="truncate">{w.name}</span>
+                            </ContextMenu.Item>
+                          ))}
+                        {workspaces.length <= 1 && (
+                          <div className="px-2 py-1.5 text-muted-foreground/50">
+                            Only one workspace
+                          </div>
+                        )}
+                        <ContextMenu.Separator className="my-1 h-px bg-border" />
+                        <ContextMenu.Item
+                          onSelect={() => {
+                            for (const id of leafUiIds) removeTab(id);
+                          }}
+                          className="flex cursor-pointer select-none items-center gap-2 rounded px-2 py-1.5 outline-none text-destructive data-[highlighted]:bg-destructive/15"
+                        >
+                          <Trash2 className="size-3.5" />
+                          <span>Close tab</span>
+                        </ContextMenu.Item>
+                      </ContextMenu.Content>
+                    </ContextMenu.Portal>
+                  </ContextMenu.Root>
                 </li>
               );
             })}

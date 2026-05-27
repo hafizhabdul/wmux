@@ -12,7 +12,7 @@ A Windows-native, multi-pane terminal for people who run **Claude Code** (and fr
 [![Version](https://img.shields.io/badge/version-v0.1.0-blue.svg)]()
 [![Platform: Windows 10+](https://img.shields.io/badge/Platform-Windows%2010%2B-0078D6.svg)]()
 [![Made with Tauri](https://img.shields.io/badge/Made%20with-Tauri%202-24C8DB.svg)](https://tauri.app)
-[![Installer: 1.7 MB](https://img.shields.io/badge/installer-1.7%20MB-brightgreen.svg)]()
+[![Installer: 2.2 MB](https://img.shields.io/badge/installer-2.2%20MB-brightgreen.svg)]()
 
 [Install](#install) · [Features](#features) · [Screenshots](#screenshots) · [Why wmux](#why-wmux) · [Architecture](#architecture)
 
@@ -31,7 +31,7 @@ A Windows-native, multi-pane terminal for people who run **Claude Code** (and fr
 
 You know the dance. You fire off a prompt to your agent, Alt-Tab to Slack while it thinks, and 40 seconds later it's been sitting there waiting for a `y/n` permission the whole time. Or it finished two minutes ago and you didn't notice. You babysit the terminal because it can't tell you anything.
 
-**wmux makes your terminal talk back.** It tails Claude Code's session log in real time and turns "what is the agent doing right now" into a glanceable colored dot — per pane, per tab, across every workspace. Plus everything you'd want from a modern terminal: nested splits, an embedded localhost browser, live cost tracking, SSH, and native Windows polish in a **1.7 MB installer** with no bundled Chromium.
+**wmux makes your terminal talk back.** It tails Claude Code's session log in real time and turns "what is the agent doing right now" into a glanceable colored dot — per pane, per tab, across every workspace. Plus everything you'd want from a modern terminal: nested splits, an embedded localhost browser, live cost tracking, SSH, and native Windows polish in a **2.2 MB installer** with no bundled Chromium.
 
 Inspired by [`manaflow-ai/cmux`](https://github.com/manaflow-ai/cmux) (macOS-only), rebuilt from scratch for Windows — with a few tricks the original doesn't have.
 
@@ -39,14 +39,15 @@ Inspired by [`manaflow-ai/cmux`](https://github.com/manaflow-ai/cmux) (macOS-onl
 
 - 🤖 **Agent state detection** — a sidebar dot flips blue / yellow / green based on what your AI agent is doing, by tailing Claude Code's session JSONL (`~/.claude/projects/`) in real time. The killer feature: never wonder "is it still thinking, or waiting for me?" again.
 - 🌳 **True tree pane splits** — `Ctrl+D` / `Ctrl+Shift+D` from *any* pane, nest arbitrarily. Not capped at 2 panes per tab.
-- 📁 **Workspaces** — group tabs by project. Switch contexts instantly — sessions stay alive in the background, nothing gets killed.
+- 📁 **Workspaces** — group tabs by project. Switch contexts instantly — sessions stay alive in the background, nothing gets killed. Right-click a tab to move it between workspaces.
 - 🎨 **8 built-in themes** — Dracula, Tokyo Night, Gruvbox, Nord, Catppuccin & more. Live-apply, no restart. `Ctrl +`/`-`/`0` to zoom font on the fly.
 - 📬 **Cross-agent mailbox** — agents (or you) post to channels via a small shell helper; wmux shows a live feed. Coordinate parallel agent sessions.
 - 🌐 **Embedded browser pane** — click a `http://localhost:3000` link in any terminal and it opens in a docked pane. No Alt-Tab to Chrome to check your dev server.
 - 💰 **Cost tracker** — parses Claude Code's `usage` fields and shows live token total + estimated $ right in the sidebar.
 - 🌿 **Live git branch + cwd auto-track** — sidebar shows branch & dirty state per pane; `cd` is followed automatically via prompt regex / OSC 7.
 - 🔐 **SSH remote sessions** — spawn a tab whose shell runs on a remote server (uses Windows' built-in OpenSSH, so your keys/config just work). Recently-connected hosts are auto-suggested from `known_hosts`.
-- 🪟 **Native Windows polish** — tray icon, hide-to-tray, single-instance, folder pickers, NSIS installer. **1.7 MB installer**, ~5 MB binary. No bundled Chromium.
+- 📱 **Control from your phone (Tailscale)** — walk away from your desk and still reply to your agent. wmux serves a mobile page bound *only* to your private tailnet (token-protected), showing each tab's live state + the rendered terminal; type a reply and it lands in the real session. Opt-in, off by default.
+- 🪟 **Native Windows polish** — tray icon, hide-to-tray, single-instance, folder pickers, NSIS installer. **2.2 MB installer**, ~5 MB binary. No bundled Chromium.
 
 ## Install
 
@@ -139,6 +140,9 @@ Use case: agent A finishes a long task, posts to `#results`; agent B (in another
 ### Themes — 8 built-in presets, live-apply
 ![Themes](assets/screenshots/09-themes.png)
 
+### Phone remote — reply to your agent over Tailscale
+![Phone remote](assets/screenshots/10-remote-phone.png)
+
 ## Features in detail
 
 <details>
@@ -198,6 +202,20 @@ A new SSH tab spawns `C:\Windows\System32\OpenSSH\ssh.exe` through wmux's ConPTY
 - ProxyJump, etc. — anything ssh.exe supports
 
 Open the dialog via Ctrl+K → "New SSH connection..." or the sidebar shell picker's "SSH remote..." item.
+
+</details>
+
+<details>
+<summary><strong>Phone remote control (over Tailscale)</strong></summary>
+
+Reply to your agent from your phone without being at your desk. Enable it in Settings → Remote (phone); wmux then runs a tiny HTTP server bound **only** to your Tailscale interface (the `100.64.0.0/10` CGNAT range), so it's unreachable from regular WiFi/LAN. Every request also needs a secret token (stored in `%APPDATA%\wmux\remote-token.txt` and embedded in the URL shown in Settings).
+
+On the phone you get a mobile page that:
+- lists every tab with its live agent-state dot (pushed from the desktop UI),
+- shows the **rendered** terminal screen for a tab — output is run through a headless `vt100` emulator on the backend, so you see the actual screen grid instead of a raw escape-code stream,
+- lets you type a reply (multi-line, sent as a bracketed paste so it lands intact) plus quick keys (↑ ↓ ⏎ esc ^C 1/2/3 y/n) — written straight into the real PTY on your machine.
+
+Note: it's connectivity + reply only, not push — Tailscale can't wake a locked phone, so you check the page rather than getting buzzed. If the phone can't connect, allow inbound port `8473` through Windows Firewall.
 
 </details>
 
@@ -267,7 +285,7 @@ Key design decisions documented in [`DECISIONS.md`](DECISIONS.md). Session log +
 | Command logs viewer / replay   | ❌   | ❌                                          | ✅                                                      | ❌               |
 | Session vault (snapshots)      | ❌   | ❌                                          | ✅                                                      | ❌               |
 | Windows-native                  | ✅   | ❌ (macOS only)                              | ✅                                                      | ✅               |
-| Installer size                  | 1.7 MB | n/a                                       | n/a                                                     | Store            |
+| Installer size                  | 2.2 MB | n/a                                       | n/a                                                     | Store            |
 | License                         | MIT  | GPL-3.0                                     | MIT                                                     | MIT              |
 
 ## Roadmap
@@ -282,6 +300,8 @@ Key design decisions documented in [`DECISIONS.md`](DECISIONS.md). Session log +
 - ✅ Cost tracker
 - ✅ Live git branch + cwd auto-track
 - ✅ SSH remote workspace (via OpenSSH client) + `known_hosts` quick-connect
+- ✅ Phone remote control over Tailscale (live state + reply, vt100-rendered, token-gated)
+- ✅ Move tab between workspaces (right-click)
 - ✅ Persistence (tabs, workspaces, splits, settings)
 - ✅ Tray icon + hide-to-tray
 - ✅ Single-instance guard

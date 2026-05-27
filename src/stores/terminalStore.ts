@@ -80,6 +80,8 @@ interface TerminalStore {
   removeWorkspace: (id: string) => void;
   renameWorkspace: (id: string, name: string) => void;
   switchWorkspace: (id: string) => void;
+  /** Move a whole tab group (sidebar tab) to another workspace. */
+  moveGroupToWorkspace: (groupId: string, workspaceId: string) => void;
 }
 
 function genId(): string {
@@ -319,6 +321,31 @@ export const useTerminalStore = create<TerminalStore>((set, get) => ({
         activeWorkspaceId: id,
         activeUiId: firstLeaf ?? null,
       };
+    });
+  },
+
+  moveGroupToWorkspace: (groupId, workspaceId) => {
+    set((state) => {
+      const tabGroups = state.tabGroups.map((g) =>
+        g.id === groupId ? { ...g, workspaceId } : g,
+      );
+      // If the moved group held the active pane and we're now viewing a
+      // different workspace, repoint active to a tab still in view.
+      let activeUiId = state.activeUiId;
+      const moved = tabGroups.find((g) => g.id === groupId);
+      const movedLeaves = moved ? collectLeafUiIds(moved.root) : [];
+      if (
+        activeUiId &&
+        movedLeaves.includes(activeUiId) &&
+        workspaceId !== state.activeWorkspaceId
+      ) {
+        const firstLeaf = tabGroups
+          .filter((g) => g.workspaceId === state.activeWorkspaceId)
+          .flatMap((g) => collectLeafUiIds(g.root))
+          .find(Boolean);
+        activeUiId = firstLeaf ?? null;
+      }
+      return { tabGroups, activeUiId };
     });
   },
 }));
