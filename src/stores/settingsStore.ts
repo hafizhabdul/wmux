@@ -1,5 +1,10 @@
 import { create } from "zustand";
-import { loadSettings, saveSettings, type Settings } from "@/lib/tauri";
+import {
+  loadSettings,
+  saveSettings,
+  setRemoteEnabled,
+  type Settings,
+} from "@/lib/tauri";
 
 interface SettingsStore extends Settings {
   loaded: boolean;
@@ -13,6 +18,7 @@ const DEFAULTS: Settings = {
   scrollback: 2000,
   mentionKeywords: [],
   themeName: "wmux-default",
+  remoteEnabled: false,
 };
 
 export const useSettingsStore = create<SettingsStore>((set, get) => ({
@@ -23,6 +29,8 @@ export const useSettingsStore = create<SettingsStore>((set, get) => ({
     try {
       const s = await loadSettings();
       set({ ...DEFAULTS, ...s, loaded: true });
+      // Sync the backend remote server's live flag with the persisted setting.
+      setRemoteEnabled(s.remoteEnabled ?? false).catch(() => {});
     } catch (e) {
       console.error("load settings failed", e);
       set({ loaded: true });
@@ -38,8 +46,12 @@ export const useSettingsStore = create<SettingsStore>((set, get) => ({
       scrollback: next.scrollback,
       mentionKeywords: next.mentionKeywords,
       themeName: next.themeName,
+      remoteEnabled: next.remoteEnabled,
     };
     set(patch);
+    if (patch.remoteEnabled !== undefined) {
+      setRemoteEnabled(patch.remoteEnabled).catch(() => {});
+    }
     try {
       await saveSettings(payload);
     } catch (e) {

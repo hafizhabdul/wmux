@@ -4,34 +4,49 @@
 
 # wmux
 
-**Windows-native multi-pane terminal that knows when your AI coding agents need you.**
+### Stop babysitting your AI agents. wmux tells you the moment they need you.
+
+A Windows-native, multi-pane terminal for people who run **Claude Code** (and friends) all day. Run an agent in one pane, your dev server in another, a remote box over SSH in a third — wmux flips a colored dot the instant any agent finishes, stalls, or asks for permission. Alt-Tab away with confidence.
 
 [![License: MIT](https://img.shields.io/badge/License-MIT-yellow.svg)](LICENSE)
-[![Status: pre-alpha](https://img.shields.io/badge/Status-v0.1.0--pre--alpha-orange.svg)]()
-[![Platform: Windows 10+](https://img.shields.io/badge/Platform-Windows%2010%2B-blue.svg)]()
+[![Version](https://img.shields.io/badge/version-v0.1.0-blue.svg)]()
+[![Platform: Windows 10+](https://img.shields.io/badge/Platform-Windows%2010%2B-0078D6.svg)]()
 [![Made with Tauri](https://img.shields.io/badge/Made%20with-Tauri%202-24C8DB.svg)](https://tauri.app)
+[![Installer: 1.7 MB](https://img.shields.io/badge/installer-1.7%20MB-brightgreen.svg)]()
 
-[Install](#install) · [Features](#features) · [Screenshots](#screenshots) · [Architecture](#architecture) · [Roadmap](#roadmap)
+[Install](#install) · [Features](#features) · [Screenshots](#screenshots) · [Why wmux](#why-wmux) · [Architecture](#architecture)
+
+<br />
+
+<!-- The single most compelling visual. Capture per assets/screenshots/CAPTURE.md → "animated demo". -->
+<img src="assets/screenshots/demo-agent-state.gif" alt="wmux agent state detection demo" width="90%" />
+
+<sub>Agent dot flips 🔵 working → 🟢 done → 🟡 needs-you, live, while you work elsewhere.</sub>
 
 </div>
 
 ---
 
-## What is this?
+## Why wmux
 
-If you run **Claude Code**, **Cursor CLI**, **aider**, or any other AI coding agent in your terminal, you know the dance: agent works for 30 seconds, finishes a turn, asks for permission, and you're Alt+Tabbed away in another app — missing the prompt.
+You know the dance. You fire off a prompt to your agent, Alt-Tab to Slack while it thinks, and 40 seconds later it's been sitting there waiting for a `y/n` permission the whole time. Or it finished two minutes ago and you didn't notice. You babysit the terminal because it can't tell you anything.
 
-**wmux** is a terminal app that solves that. Inspired by [`manaflow-ai/cmux`](https://github.com/manaflow-ai/cmux) (macOS-only), built fresh for Windows with a few features the original doesn't have.
+**wmux makes your terminal talk back.** It tails Claude Code's session log in real time and turns "what is the agent doing right now" into a glanceable colored dot — per pane, per tab, across every workspace. Plus everything you'd want from a modern terminal: nested splits, an embedded localhost browser, live cost tracking, SSH, and native Windows polish in a **1.7 MB installer** with no bundled Chromium.
 
-- 🤖 **Agent state detection** — sidebar dot flips blue/yellow/green based on what your AI agent is doing. Detects Claude Code by tailing its session JSONL (`~/.claude/projects/`) in real time. No more "is it still thinking, or waiting for me?"
-- 🌳 **True tree pane splits** — Ctrl+D / Ctrl+Shift+D from any pane, nest arbitrarily. Not capped at 2 panes per tab.
-- 📁 **Workspaces** — group tabs by project/concern. Switch contexts without losing state.
-- 📬 **Cross-agent mailbox** — agents (or you) post to channels via a small shell helper; wmux UI shows live feed. Coordinate parallel agent sessions.
-- 🌐 **Embedded browser pane** — click a `http://localhost:3000` link in any terminal, it opens in a docked pane (no Alt+Tab to Chrome).
-- 💰 **Cost tracker** — parses Claude Code's JSONL `usage` field, shows live token total + estimated $ in the sidebar.
+Inspired by [`manaflow-ai/cmux`](https://github.com/manaflow-ai/cmux) (macOS-only), rebuilt from scratch for Windows — with a few tricks the original doesn't have.
+
+## Features
+
+- 🤖 **Agent state detection** — a sidebar dot flips blue / yellow / green based on what your AI agent is doing, by tailing Claude Code's session JSONL (`~/.claude/projects/`) in real time. The killer feature: never wonder "is it still thinking, or waiting for me?" again.
+- 🌳 **True tree pane splits** — `Ctrl+D` / `Ctrl+Shift+D` from *any* pane, nest arbitrarily. Not capped at 2 panes per tab.
+- 📁 **Workspaces** — group tabs by project. Switch contexts instantly — sessions stay alive in the background, nothing gets killed.
+- 🎨 **8 built-in themes** — Dracula, Tokyo Night, Gruvbox, Nord, Catppuccin & more. Live-apply, no restart. `Ctrl +`/`-`/`0` to zoom font on the fly.
+- 📬 **Cross-agent mailbox** — agents (or you) post to channels via a small shell helper; wmux shows a live feed. Coordinate parallel agent sessions.
+- 🌐 **Embedded browser pane** — click a `http://localhost:3000` link in any terminal and it opens in a docked pane. No Alt-Tab to Chrome to check your dev server.
+- 💰 **Cost tracker** — parses Claude Code's `usage` fields and shows live token total + estimated $ right in the sidebar.
 - 🌿 **Live git branch + cwd auto-track** — sidebar shows branch & dirty state per pane; `cd` is followed automatically via prompt regex / OSC 7.
-- 🔐 **SSH remote sessions** — spawn a tab whose shell runs on a remote server (uses Windows built-in OpenSSH, so all your keys/config just work).
-- 🪟 **Native Windows polish** — tray icon, hide-to-tray, single-instance, NSIS installer. **1.7 MB installer**, ~5 MB binary. No bundled Chromium.
+- 🔐 **SSH remote sessions** — spawn a tab whose shell runs on a remote server (uses Windows' built-in OpenSSH, so your keys/config just work). Recently-connected hosts are auto-suggested from `known_hosts`.
+- 🪟 **Native Windows polish** — tray icon, hide-to-tray, single-instance, folder pickers, NSIS installer. **1.7 MB installer**, ~5 MB binary. No bundled Chromium.
 
 ## Install
 
@@ -70,8 +85,10 @@ After install, wmux opens with one PowerShell tab in your default working direct
 | `Ctrl+D` | Split active pane → **right** |
 | `Ctrl+Shift+D` | Split active pane → **down** |
 | `Ctrl+Tab` / `Ctrl+Shift+Tab` | Switch tabs |
+| `Ctrl+` `+` / `-` / `0` | Zoom terminal font in / out / reset |
 | `Ctrl+Shift+M` | Open Mailbox (cross-agent channels) |
 | `Ctrl+,` | Open Settings |
+| `Ctrl+?` | Keyboard shortcuts cheatsheet |
 | Right-click in any pane | Context menu: Copy / Paste / Split / Clear / Close |
 
 ### Try the killer feature
@@ -118,6 +135,9 @@ Use case: agent A finishes a long task, posts to `#results`; agent B (in another
 
 ### Embedded browser — localhost preview in a docked pane
 ![Browser pane](assets/screenshots/08-browser-pane.png)
+
+### Themes — 8 built-in presets, live-apply
+![Themes](assets/screenshots/09-themes.png)
 
 ## Features in detail
 
@@ -261,12 +281,13 @@ Key design decisions documented in [`DECISIONS.md`](DECISIONS.md). Session log +
 - ✅ Cross-agent mailbox + CLI helpers
 - ✅ Cost tracker
 - ✅ Live git branch + cwd auto-track
-- ✅ SSH remote workspace (via OpenSSH client)
+- ✅ SSH remote workspace (via OpenSSH client) + `known_hosts` quick-connect
 - ✅ Persistence (tabs, workspaces, splits, settings)
 - ✅ Tray icon + hide-to-tray
 - ✅ Single-instance guard
 - ✅ Command palette
-- ✅ Settings UI
+- ✅ Settings UI + native folder picker for default cwd
+- ✅ 8 terminal themes + live-apply font/scrollback (no restart) + `Ctrl +/-/0` font zoom
 
 ### Planned
 - ⬜ Code signing (Azure Trusted Signing) — remove SmartScreen warning
@@ -276,8 +297,7 @@ Key design decisions documented in [`DECISIONS.md`](DECISIONS.md). Session log +
 - ⬜ Scrollback persistence across restarts (LZ4-compressed per pane)
 - ⬜ More precise `needs-input` detection (parse `tool_use` blocks in assistant messages)
 - ⬜ Command logs viewer + replay
-- ⬜ Themes / custom color schemes
-- ⬜ Settings UI: live-apply font/scrollback to running terminals (currently saved but not re-applied until restart)
+- ⬜ Custom user-defined themes (beyond the 8 built-ins)
 
 ### Known limitations
 - 🟡 **No code signing** → SmartScreen warning on first install. Workaround: right-click installer → Properties → Unblock.

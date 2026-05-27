@@ -51,6 +51,9 @@ pub struct Settings {
     /// xterm theme preset id (see src/lib/themes.ts).
     #[serde(default = "default_theme")]
     pub theme_name: String,
+    /// Remote access (phone over Tailscale) on/off. Default off; opt-in.
+    #[serde(default)]
+    pub remote_enabled: bool,
 }
 
 fn default_theme() -> String {
@@ -65,6 +68,7 @@ impl Default for Settings {
             scrollback: 2000,
             mention_keywords: vec![],
             theme_name: default_theme(),
+            remote_enabled: false,
         }
     }
 }

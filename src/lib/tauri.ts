@@ -149,6 +149,7 @@ export interface Settings {
   scrollback: number;
   mentionKeywords: string[];
   themeName: string;
+  remoteEnabled: boolean;
 }
 
 export async function loadSettings(): Promise<Settings> {
@@ -274,6 +275,38 @@ export interface MentionEvent {
 
 export async function setMentionKeywords(keywords: string[]): Promise<void> {
   return invoke<void>("set_mention_keywords", { keywords });
+}
+
+// ---- Remote access (phone over Tailscale) ----
+
+export interface RemoteInfo {
+  /** Full phone URL incl. token, or null if not on a tailnet. */
+  url: string | null;
+  enabled: boolean;
+}
+
+export async function getRemoteInfo(): Promise<RemoteInfo> {
+  return invoke<RemoteInfo>("get_remote_info");
+}
+
+export async function setRemoteEnabled(enabled: boolean): Promise<void> {
+  return invoke<void>("set_remote_enabled", { enabled });
+}
+
+export interface RemoteSnapshotTab {
+  tabId: string;
+  title: string;
+  workspace: string;
+  state: AgentState;
+}
+
+/** Push the current tab/agent-state snapshot to the backend remote server. */
+export async function remoteUpdateSnapshot(
+  tabs: RemoteSnapshotTab[],
+): Promise<void> {
+  return invoke<void>("remote_update_snapshot", {
+    json: JSON.stringify({ tabs }),
+  });
 }
 
 export interface SshConnectionOpts {

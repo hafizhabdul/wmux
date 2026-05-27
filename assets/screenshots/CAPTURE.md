@@ -94,7 +94,7 @@ Alt shot: capture after Claude finishes a turn → **green ring** for "done".
 **Setup:**
 1. Press **Ctrl+,**
 2. Click "Behavior" tab in the left sidebar
-3. Capture the form (default cwd field + scrollback field visible)
+3. Capture the form (default cwd field + **Browse** button + scrollback field visible)
 
 ---
 
@@ -106,6 +106,19 @@ Alt shot: capture after Claude finishes a turn → **green ring** for "done".
 2. In a wmux terminal, run something that prints the URL — or just type the URL
 3. Ctrl+K → "Open localhost:5173" / "Open localhost:3000" (or type address bar manually)
 4. Capture with terminal on left + browser pane on right showing the rendered page.
+
+---
+
+## `09-themes.png`
+**What:** Settings → Appearance showing the theme dropdown + live color preview.
+
+**Setup:**
+1. Press **Ctrl+,** → "Appearance" tab
+2. Open the **Theme** dropdown so the 8 presets are visible (Dracula, Tokyo Night, Gruvbox, Nord, Catppuccin Mocha, One Dark, Solarized Dark, wmux-default)
+3. The **Theme preview** box below shows the ANSI color swatches
+4. Capture the dropdown + preview together.
+
+Alt shot: pick a vivid theme (e.g. Dracula), close Settings, and capture the actual terminal recolored — even more convincing than the preview.
 
 ---
 

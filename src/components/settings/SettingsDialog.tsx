@@ -1,6 +1,19 @@
 import { useEffect, useState } from "react";
-import { Settings as SettingsIcon, X, Save, FolderOpen, Palette } from "lucide-react";
-import { openDataDir, type Settings } from "@/lib/tauri";
+import {
+  Settings as SettingsIcon,
+  X,
+  Save,
+  FolderOpen,
+  Palette,
+  Smartphone,
+  Copy,
+} from "lucide-react";
+import {
+  openDataDir,
+  getRemoteInfo,
+  type RemoteInfo,
+  type Settings,
+} from "@/lib/tauri";
 import { openPath } from "@tauri-apps/plugin-opener";
 import { open as openDialog } from "@tauri-apps/plugin-dialog";
 import { cn } from "@/lib/utils";
@@ -12,7 +25,7 @@ interface SettingsDialogProps {
   onClose: () => void;
 }
 
-type Section = "appearance" | "behavior" | "mailbox" | "advanced";
+type Section = "appearance" | "behavior" | "mailbox" | "remote" | "advanced";
 
 export function SettingsDialog({ open, onClose }: SettingsDialogProps) {
   const [section, setSection] = useState<Section>("appearance");
@@ -26,7 +39,11 @@ export function SettingsDialog({ open, onClose }: SettingsDialogProps) {
   const scrollback = useSettingsStore((s) => s.scrollback);
   const mentionKeywords = useSettingsStore((s) => s.mentionKeywords);
   const themeName = useSettingsStore((s) => s.themeName);
+  const remoteEnabled = useSettingsStore((s) => s.remoteEnabled);
   const storeUpdate = useSettingsStore((s) => s.update);
+
+  const [remoteInfo, setRemoteInfo] = useState<RemoteInfo | null>(null);
+  const [copied, setCopied] = useState(false);
 
   useEffect(() => {
     if (open && !draft) {
@@ -36,9 +53,27 @@ export function SettingsDialog({ open, onClose }: SettingsDialogProps) {
         scrollback,
         mentionKeywords,
         themeName,
+        remoteEnabled,
       });
     }
-  }, [open, draft, defaultCwd, fontSize, scrollback, mentionKeywords, themeName]);
+  }, [
+    open,
+    draft,
+    defaultCwd,
+    fontSize,
+    scrollback,
+    mentionKeywords,
+    themeName,
+    remoteEnabled,
+  ]);
+
+  useEffect(() => {
+    if (open) {
+      getRemoteInfo()
+        .then(setRemoteInfo)
+        .catch(() => setRemoteInfo(null));
+    }
+  }, [open]);
 
   useEffect(() => {
     if (!open) {
@@ -143,6 +178,7 @@ export function SettingsDialog({ open, onClose }: SettingsDialogProps) {
                 ["appearance", "Appearance"],
                 ["behavior", "Behavior"],
                 ["mailbox", "Mailbox"],
+                ["remote", "Remote (phone)"],
                 ["advanced", "Advanced"],
               ] as const
             ).map(([id, label]) => (
@@ -282,6 +318,80 @@ export function SettingsDialog({ open, onClose }: SettingsDialogProps) {
                     </code>{" "}
                     as JSONL files. Press <kbd>Ctrl+Shift+M</kbd> to open the
                     panel.
+                  </p>
+                </div>
+              </div>
+            )}
+
+            {section === "remote" && (
+              <div className="flex flex-col gap-4">
+                <Field
+                  label="Access wmux from your phone"
+                  hint="Control the terminal sessions running on this machine from your phone, over your private Tailscale network. Anything you type is injected into the real session here."
+                  icon={<Smartphone className="size-3" />}
+                >
+                  <label className="flex w-fit cursor-pointer items-center gap-2 rounded bg-secondary px-3 py-1.5 font-mono text-xs">
+                    <input
+                      type="checkbox"
+                      checked={draft.remoteEnabled}
+                      onChange={(e) =>
+                        update("remoteEnabled", e.target.checked)
+                      }
+                    />
+                    Enable remote access
+                  </label>
+                </Field>
+
+                {!remoteInfo?.url && (
+                  <div className="rounded border border-yellow-500/30 bg-yellow-500/10 p-3 font-mono text-[11px] text-yellow-200/90">
+                    No Tailscale interface detected. Install Tailscale and sign
+                    in on this machine, then reopen wmux — the phone URL will
+                    appear here.
+                  </div>
+                )}
+
+                {remoteInfo?.url && (
+                  <Field
+                    label="Phone URL"
+                    hint="Open this in Safari on your iPhone (must be signed in to the same Tailscale account). Tap Share → Add to Home Screen for an app-like icon. The token in the URL is your secret — don't share it."
+                  >
+                    <div className="flex items-center gap-2">
+                      <input
+                        readOnly
+                        value={remoteInfo.url}
+                        onFocus={(e) => e.currentTarget.select()}
+                        className="w-full rounded bg-secondary px-2 py-1 font-mono text-[11px] outline-none focus:ring-1 focus:ring-primary"
+                      />
+                      <button
+                        type="button"
+                        onClick={async () => {
+                          try {
+                            await navigator.clipboard.writeText(
+                              remoteInfo.url ?? "",
+                            );
+                            setCopied(true);
+                            setTimeout(() => setCopied(false), 1500);
+                          } catch {
+                            /* clipboard unavailable; URL is selectable */
+                          }
+                        }}
+                        className="flex shrink-0 items-center gap-1.5 rounded bg-secondary px-3 py-1 font-mono text-xs hover:bg-accent"
+                      >
+                        <Copy className="size-3.5" />
+                        {copied ? "Copied" : "Copy"}
+                      </button>
+                    </div>
+                  </Field>
+                )}
+
+                <div className="rounded border border-border/40 bg-card/40 p-3 font-mono text-[11px] text-muted-foreground">
+                  <p className="mb-1 text-foreground">How it works</p>
+                  <p>
+                    wmux runs a tiny web server bound only to your Tailscale IP
+                    (not your WiFi/LAN), protected by a secret token. Your phone
+                    sees each tab's live agent state and can type replies — sent
+                    straight into the real session on this machine. Disable the
+                    toggle above to shut it off instantly.
                   </p>
                 </div>
               </div>

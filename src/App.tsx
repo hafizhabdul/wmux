@@ -32,6 +32,7 @@ import {
 import type { MentionEvent } from "@/lib/tauri";
 import { setMentionKeywords } from "@/lib/tauri";
 import { useBrowserStore } from "@/stores/browserStore";
+import { useRemoteSync } from "@/hooks/useRemoteSync";
 import { useQuery } from "@tanstack/react-query";
 import { cn } from "@/lib/utils";
 
@@ -47,6 +48,9 @@ export default function App() {
   const [settingsOpen, setSettingsOpen] = useState(false);
   const [sshOpen, setSshOpen] = useState(false);
   const [helpOpen, setHelpOpen] = useState(false);
+
+  // Push tab/agent-state snapshots to the backend remote server (phone view).
+  useRemoteSync();
 
   const { data: shells } = useQuery({
     queryKey: ["shells"],

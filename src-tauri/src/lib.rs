@@ -6,6 +6,7 @@ pub mod mention;
 pub mod metadata;
 pub mod persistence;
 pub mod pty;
+pub mod remote;
 pub mod ssh;
 pub mod tray;
 
@@ -20,6 +21,7 @@ pub struct AppState {
     pub sessions: Arc<DashMap<String, Arc<PtySession>>>,
     pub agent_stops: Arc<DashMap<String, Arc<AtomicBool>>>,
     pub mention_watcher: Arc<MentionWatcher>,
+    pub remote: Arc<remote::RemoteState>,
 }
 
 #[cfg_attr(mobile, tauri::mobile_entry_point)]
@@ -50,12 +52,20 @@ pub fn run() {
         .plugin(tauri_plugin_window_state::Builder::default().build())
         .manage(AppState::default())
         .setup(|app| {
+            use tauri::Manager;
             tray::create_tray(app.handle())?;
+
+            // Remote access over Tailscale: starts a tiny HTTP server bound to
+            // the tailnet IP (no-op if not on a tailnet). Gated by token + the
+            // `enabled` flag (default off; user opts in from Settings).
+            {
+                let st = app.state::<AppState>();
+                remote::start(st.remote.clone(), st.sessions.clone());
+            }
             // Auto-open devtools for v0.1.0 debugging release binary.
             // TODO: gate behind WMUX_DEBUG env var or remove in v0.2.
             #[cfg(any(debug_assertions, feature = "devtools"))]
             {
-                use tauri::Manager;
                 if std::env::var("WMUX_DEVTOOLS").is_ok() {
                     if let Some(w) = app.get_webview_window("main") {
                         w.open_devtools();
@@ -99,6 +109,9 @@ pub fn run() {
             ssh::ssh_list_known_hosts,
             ssh::ssh_check_available,
             mention::set_mention_keywords,
+            remote::get_remote_info,
+            remote::set_remote_enabled,
+            remote::remote_update_snapshot,
         ])
         .run(tauri::generate_context!())
         .expect("error while running tauri application");

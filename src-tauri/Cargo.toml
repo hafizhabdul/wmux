@@ -35,6 +35,9 @@ which = "8.0.2"
 regex = "1.12.3"
 tauri-plugin-notification = "2.3.3"
 tauri-plugin-window-state = "2.4.1"
+# Remote access (phone via Tailscale): tiny HTTP server bound to the tailnet IP
+axum = "0.8"
+if-addrs = "0.13"
 
 [profile.release]
 codegen-units = 1

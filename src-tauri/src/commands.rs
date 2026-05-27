@@ -54,11 +54,14 @@ pub async fn spawn_pty(
 
     let sessions = state.sessions.clone();
     let watcher = state.mention_watcher.clone();
+    let remote = state.remote.clone();
     let tid = tab_id.clone();
     tokio::spawn(async move {
         while let Some(chunk) = output_rx.recv().await {
             // Scan output for mention keywords; throttled to 1/5s per tab.
             crate::mention::emit_mention(&app, &watcher, &tid, &chunk);
+            // Keep a short tail of recent output for the phone remote view.
+            remote.push_output(&tid, &chunk);
             if on_event.send(PtyEvent::Output(chunk)).is_err() {
                 warn!(tab_id = %tid, "channel send failed, stopping forwarder");
                 break;
@@ -66,6 +69,7 @@ pub async fn spawn_pty(
         }
         let _ = on_event.send(PtyEvent::Exit { code: 0 });
         sessions.remove(&tid);
+        remote.drop_tab(&tid);
         info!(tab_id = %tid, "pty session cleaned up");
     });
 
