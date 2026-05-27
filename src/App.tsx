@@ -291,6 +291,19 @@ export default function App() {
     const onKey = (e: KeyboardEvent) => {
       const store = useTerminalStore.getState();
 
+      // Block WebView reload (Ctrl+R / Ctrl+Shift+R / F5 / Ctrl+F5). A reload
+      // tears down the whole frontend: live PTY sessions get orphaned in the
+      // backend, and tabs re-hydrate from a stale state.json (looks like all
+      // Claude sessions died + tabs got shuffled). Never allow it.
+      //
+      // preventDefault (not stopPropagation) stops the browser reload while
+      // still letting the keystroke reach xterm — Ctrl+R is reverse-search in
+      // bash/PSReadLine, and F-keys matter to TUIs.
+      if ((e.ctrlKey && (e.key === "r" || e.key === "R")) || e.key === "F5") {
+        e.preventDefault();
+        return;
+      }
+
       // Ctrl+Tab / Ctrl+Shift+Tab — switch tab
       if (e.ctrlKey && e.key === "Tab") {
         if (store.tabs.length < 2) return;
@@ -368,7 +381,13 @@ export default function App() {
     const onOpenSettings = () => setSettingsOpen(true);
     const onOpenSsh = () => setSshOpen(true);
     const onOpenHelp = () => setHelpOpen(true);
+    // Suppress the native WebView2 right-click menu (Back/Refresh/Print/
+    // Inspect). It only stops the browser's default menu — custom pane context
+    // menus are React-rendered and keep working. Refresh from there would
+    // reload the app and orphan PTY sessions.
+    const onContextMenu = (e: MouseEvent) => e.preventDefault();
     window.addEventListener("keydown", onKey, { capture: true });
+    window.addEventListener("contextmenu", onContextMenu);
     window.addEventListener("wmux:open-mailbox", onOpenMailbox);
     window.addEventListener("wmux:open-cost", onOpenCost);
     window.addEventListener("wmux:open-settings", onOpenSettings);
@@ -376,6 +395,7 @@ export default function App() {
     window.addEventListener("wmux:open-help", onOpenHelp);
     return () => {
       window.removeEventListener("keydown", onKey, { capture: true });
+      window.removeEventListener("contextmenu", onContextMenu);
       window.removeEventListener("wmux:open-mailbox", onOpenMailbox);
       window.removeEventListener("wmux:open-cost", onOpenCost);
       window.removeEventListener("wmux:open-settings", onOpenSettings);
