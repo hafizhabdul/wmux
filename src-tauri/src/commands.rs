@@ -51,6 +51,9 @@ pub async fn spawn_pty(
     info!(tab_id, program = %args.program, "pty spawned");
 
     state.sessions.insert(tab_id.clone(), session.clone());
+    // Initialise the headless emulator for the phone remote view at the real
+    // PTY size, before any output arrives.
+    state.remote.ensure_screen(&tab_id, args.rows, args.cols);
 
     let sessions = state.sessions.clone();
     let watcher = state.mention_watcher.clone();
@@ -106,6 +109,8 @@ pub fn resize_pty(state: State<'_, AppState>, args: ResizePtyArgs) -> Result<(),
         .sessions
         .get(&args.tab_id)
         .ok_or_else(|| format!("tab not found: {}", args.tab_id))?;
+    // Keep the remote emulator's screen in sync with the real PTY size.
+    state.remote.ensure_screen(&args.tab_id, args.rows, args.cols);
     session
         .resize(args.rows, args.cols)
         .map_err(|e| format!("resize failed: {e:#}"))

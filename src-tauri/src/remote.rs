@@ -5,6 +5,10 @@
 //!   - see the live agent state of every tab (pushed from the frontend), and
 //!   - inject input into the *real* PTY session running on this machine.
 //!
+//! Terminal output is rendered through a headless emulator (`vt100`) so the
+//! phone sees the actual screen grid, not a raw byte stream full of cursor
+//! escapes.
+//!
 //! Security model: bound to the tailnet IP only (not 0.0.0.0, so it is not
 //! reachable from regular LAN/WiFi), plus a random token required on every
 //! `/api/*` request. Injecting into a terminal is powerful, so both gates
@@ -13,7 +17,6 @@
 use crate::pty::PtySession;
 use dashmap::DashMap;
 use parking_lot::Mutex;
-use regex::Regex;
 use serde::Deserialize;
 use std::net::Ipv4Addr;
 use std::sync::atomic::{AtomicBool, Ordering};
@@ -31,9 +34,6 @@ use axum::{
 /// Fixed port for the remote server. Bound only on the tailnet IP.
 const REMOTE_PORT: u16 = 8473;
 
-/// Max bytes of recent output kept per tab for the phone "tail" view.
-const TAIL_CAP: usize = 8192;
-
 type Sessions = Arc<DashMap<String, Arc<PtySession>>>;
 
 /// Shared remote state, lives in `AppState`.
@@ -44,8 +44,9 @@ pub struct RemoteState {
     pub enabled: AtomicBool,
     /// JSON snapshot of tabs+states, pushed from the frontend. Opaque here.
     snapshot: Mutex<String>,
-    /// Recent raw PTY output per backend tabId (for the phone tail view).
-    tails: DashMap<String, Vec<u8>>,
+    /// Headless terminal emulator per backend tabId — renders PTY output into a
+    /// readable screen grid for the phone tail view.
+    screens: DashMap<String, Mutex<vt100::Parser>>,
     /// Full phone URL incl. token, set once the server binds. None = not bound.
     url: Mutex<Option<String>>,
 }
@@ -64,7 +65,7 @@ impl RemoteState {
             // but every request is rejected until enabled.
             enabled: AtomicBool::new(false),
             snapshot: Mutex::new("{\"tabs\":[]}".to_string()),
-            tails: DashMap::new(),
+            screens: DashMap::new(),
             url: Mutex::new(None),
         }
     }
@@ -73,18 +74,38 @@ impl RemoteState {
         *self.snapshot.lock() = json;
     }
 
-    /// Append a chunk of PTY output to a tab's tail ring buffer.
-    pub fn push_output(&self, tab_id: &str, chunk: &[u8]) {
-        let mut e = self.tails.entry(tab_id.to_string()).or_default();
-        e.extend_from_slice(chunk);
-        let len = e.len();
-        if len > TAIL_CAP {
-            e.drain(0..len - TAIL_CAP);
+    /// Create (or resize) the emulator for a tab. Called at spawn + on resize so
+    /// the virtual screen matches the real PTY dimensions.
+    pub fn ensure_screen(&self, tab_id: &str, rows: u16, cols: u16) {
+        let rows = rows.max(1);
+        let cols = cols.max(1);
+        match self.screens.get(tab_id) {
+            Some(p) => p.lock().set_size(rows, cols),
+            None => {
+                self.screens
+                    .insert(tab_id.to_string(), Mutex::new(vt100::Parser::new(rows, cols, 0)));
+            }
         }
     }
 
+    /// Feed a chunk of PTY output into the tab's emulator.
+    pub fn push_output(&self, tab_id: &str, chunk: &[u8]) {
+        let entry = self
+            .screens
+            .entry(tab_id.to_string())
+            .or_insert_with(|| Mutex::new(vt100::Parser::new(30, 100, 0)));
+        entry.lock().process(chunk);
+    }
+
+    /// The current rendered screen for a tab (what's visible on the laptop).
+    pub fn screen_contents(&self, tab_id: &str) -> Option<String> {
+        self.screens
+            .get(tab_id)
+            .map(|p| p.lock().screen().contents())
+    }
+
     pub fn drop_tab(&self, tab_id: &str) {
-        self.tails.remove(tab_id);
+        self.screens.remove(tab_id);
     }
 
     pub fn url(&self) -> Option<String> {
@@ -122,16 +143,15 @@ fn load_or_create_token() -> String {
                 return t;
             }
         }
-        let token = format!(
-            "{}{}",
-            uuid::Uuid::new_v4().simple(),
-            uuid::Uuid::new_v4().simple()
-        );
+        let token = new_token();
         let _ = std::fs::create_dir_all(dir);
         let _ = std::fs::write(&path, &token);
         return token;
     }
-    // Fallback: ephemeral token (no APPDATA).
+    new_token()
+}
+
+fn new_token() -> String {
     format!(
         "{}{}",
         uuid::Uuid::new_v4().simple(),
@@ -142,7 +162,6 @@ fn load_or_create_token() -> String {
 struct Ctx {
     remote: Arc<RemoteState>,
     sessions: Sessions,
-    ansi: Regex,
 }
 
 #[derive(Deserialize)]
@@ -190,15 +209,8 @@ async fn tail_handler(
     if let Some(err) = gate(&ctx, &auth) {
         return err;
     }
-    let bytes = ctx
-        .remote
-        .tails
-        .get(&id)
-        .map(|v| v.clone())
-        .unwrap_or_default();
-    let text = String::from_utf8_lossy(&bytes);
-    let clean = ctx.ansi.replace_all(&text, "");
-    ([(header::CONTENT_TYPE, "text/plain; charset=utf-8")], clean.into_owned()).into_response()
+    let text = ctx.remote.screen_contents(&id).unwrap_or_default();
+    ([(header::CONTENT_TYPE, "text/plain; charset=utf-8")], text).into_response()
 }
 
 async fn input_handler(
@@ -212,8 +224,9 @@ async fn input_handler(
     match ctx.sessions.get(&body.tab_id) {
         Some(session) => match session.write(body.data.as_bytes()) {
             Ok(()) => (StatusCode::OK, "ok").into_response(),
-            Err(e) => (StatusCode::INTERNAL_SERVER_ERROR, format!("write failed: {e}"))
-                .into_response(),
+            Err(e) => {
+                (StatusCode::INTERNAL_SERVER_ERROR, format!("write failed: {e}")).into_response()
+            }
         },
         None => (StatusCode::NOT_FOUND, "tab not found").into_response(),
     }
@@ -229,17 +242,7 @@ pub fn start(remote: Arc<RemoteState>, sessions: Sessions) {
     let url = format!("http://{ip}:{REMOTE_PORT}/?t={}", remote.token);
     *remote.url.lock() = Some(url.clone());
 
-    // ANSI/control stripper for the readable phone tail view. Keeps \n and \t.
-    let ansi = Regex::new(
-        r"\x1b\[[0-9;?]*[ -/]*[@-~]|\x1b\][^\x07\x1b]*(?:\x07|\x1b\\)|\x1b[()][0-9A-Za-z]|\x1b[=>]|[\x00-\x08\x0b-\x1f\x7f]",
-    )
-    .expect("valid ansi regex");
-
-    let ctx = Arc::new(Ctx {
-        remote,
-        sessions,
-        ansi,
-    });
+    let ctx = Arc::new(Ctx { remote, sessions });
 
     // Run on a dedicated thread with its own runtime so we don't depend on a
     // tokio runtime being entered at Tauri setup() time.

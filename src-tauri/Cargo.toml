@@ -38,6 +38,9 @@ tauri-plugin-window-state = "2.4.1"
 # Remote access (phone via Tailscale): tiny HTTP server bound to the tailnet IP
 axum = "0.8"
 if-addrs = "0.13"
+# Headless terminal emulator: render PTY output into a clean screen grid for
+# the phone view (raw TUI byte streams are unreadable otherwise).
+vt100 = "0.15"
 
 [profile.release]
 codegen-units = 1

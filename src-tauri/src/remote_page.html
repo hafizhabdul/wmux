@@ -13,91 +13,103 @@
     --working: #3b82f6; --done: #22c55e; --needs: #f59e0b; --idle: #6b7280;
   }
   * { box-sizing: border-box; -webkit-tap-highlight-color: transparent; }
-  html, body { margin: 0; height: 100%; }
+  html, body { margin: 0; }
   body {
     background: var(--bg); color: var(--fg);
     font: 15px/1.4 -apple-system, BlinkMacSystemFont, "Segoe UI", system-ui, sans-serif;
-    padding: env(safe-area-inset-top) env(safe-area-inset-right) env(safe-area-inset-bottom) env(safe-area-inset-left);
+    height: 100dvh; display: flex; flex-direction: column; overflow: hidden;
   }
-  header {
-    display: flex; align-items: center; gap: 8px;
-    padding: 12px 14px; border-bottom: 1px solid var(--border);
-    position: sticky; top: 0; background: var(--bg); z-index: 10;
-  }
-  header .logo { font-family: ui-monospace, "SF Mono", Menlo, monospace; font-weight: 700; letter-spacing: -0.5px; }
-  header .logo b { color: var(--accent); }
-  #conn { margin-left: auto; font-size: 12px; color: var(--muted); display: flex; align-items: center; gap: 6px; }
-  #conn .dot { width: 8px; height: 8px; border-radius: 50%; background: var(--idle); }
-  #conn.ok .dot { background: var(--done); }
-  #conn.bad .dot { background: #ef4444; }
 
-  .wrap { padding: 10px; }
+  header {
+    display: flex; align-items: center; gap: 10px; flex: none;
+    padding: calc(env(safe-area-inset-top) + 10px) 14px 10px;
+    border-bottom: 1px solid var(--border); background: var(--panel);
+  }
+  .logo { font-family: ui-monospace, "SF Mono", Menlo, monospace; font-weight: 700; letter-spacing: -0.5px; }
+  .logo b { color: var(--accent); }
+  .back {
+    display: flex; align-items: center; gap: 4px; background: none; border: none;
+    color: var(--accent); font-size: 16px; font-weight: 600; padding: 4px 6px 4px 0; margin: -4px 0;
+  }
+  .back svg { width: 20px; height: 20px; }
+  .htitle { font-weight: 600; min-width: 0; flex: 1; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  #conn { display: flex; align-items: center; gap: 6px; font-size: 12px; color: var(--muted); flex: none; }
+  #conn .dot { width: 8px; height: 8px; border-radius: 50%; background: var(--idle); }
+  #conn.ok .dot { background: var(--done); } #conn.bad .dot { background: #ef4444; }
+  #conn .label { display: none; }
+  @media (min-width: 380px) { #conn .label { display: inline; } }
+
+  .badge { font-size: 11px; font-weight: 600; padding: 3px 9px; border-radius: 999px; flex: none; text-transform: lowercase; }
+  .s-working { background: rgba(59,130,246,.18); color: #93c5fd; } .d-working { background: var(--working); }
+  .s-done    { background: rgba(34,197,94,.18);  color: #86efac; } .d-done    { background: var(--done); }
+  .s-needs   { background: rgba(245,158,11,.2);  color: #fcd34d; } .d-needs   { background: var(--needs); }
+  .s-idle    { background: rgba(107,114,128,.2); color: #cbd5e1; } .d-idle    { background: var(--idle); }
+  .needs-pulse { animation: pulse 1.2s ease-in-out infinite; }
+  @keyframes pulse { 0%,100% { opacity: 1; } 50% { opacity: .4; } }
+
+  /* List */
+  #list { flex: 1; overflow-y: auto; padding: 10px; }
   .tab {
-    display: flex; align-items: center; gap: 10px;
+    display: flex; align-items: center; gap: 11px;
     background: var(--panel); border: 1px solid var(--border); border-radius: 12px;
-    padding: 13px 14px; margin-bottom: 9px; cursor: pointer;
+    padding: 14px; margin-bottom: 9px; cursor: pointer;
   }
   .tab:active { background: var(--panel2); }
   .tab .dot { width: 11px; height: 11px; border-radius: 50%; flex: none; }
   .tab .meta { min-width: 0; flex: 1; }
   .tab .title { font-weight: 600; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
   .tab .sub { font-size: 12px; color: var(--muted); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
-  .tab .badge { font-size: 11px; font-weight: 600; padding: 3px 8px; border-radius: 999px; flex: none; text-transform: lowercase; }
-  .s-working { background: rgba(59,130,246,.18); color: #93c5fd; } .d-working { background: var(--working); }
-  .s-done    { background: rgba(34,197,94,.18);  color: #86efac; } .d-done    { background: var(--done); }
-  .s-needs   { background: rgba(245,158,11,.2);  color: #fcd34d; } .d-needs   { background: var(--needs); }
-  .s-idle    { background: rgba(107,114,128,.2); color: #cbd5e1; } .d-idle    { background: var(--idle); }
-  .needs-pulse { animation: pulse 1.2s ease-in-out infinite; }
-  @keyframes pulse { 0%,100% { opacity: 1; } 50% { opacity: .35; } }
+  .tab .chev { color: var(--muted); flex: none; }
+  .empty { text-align: center; color: var(--muted); padding: 64px 24px; line-height: 1.6; }
 
-  .empty { text-align: center; color: var(--muted); padding: 60px 20px; }
-
-  #detail { display: none; position: fixed; inset: 0; background: var(--bg); flex-direction: column;
-            padding: env(safe-area-inset-top) 0 env(safe-area-inset-bottom); }
+  /* Detail */
+  #detail { flex: 1; min-height: 0; display: none; flex-direction: column; }
   #detail.show { display: flex; }
-  .dhead { display: flex; align-items: center; gap: 10px; padding: 12px 14px; border-bottom: 1px solid var(--border); }
-  .dhead .back { font-size: 22px; line-height: 1; color: var(--accent); background: none; border: none; padding: 0 4px; }
-  .dhead .title { font-weight: 600; min-width: 0; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
-  .dhead .badge { margin-left: auto; }
   pre#out {
-    flex: 1; margin: 0; padding: 12px 14px; overflow: auto; white-space: pre-wrap; word-break: break-word;
-    font: 12.5px/1.45 ui-monospace, "SF Mono", Menlo, monospace; color: #c7cdd8; background: #0a0c10;
+    flex: 1; min-height: 0; margin: 0; padding: 12px 14px; overflow: auto;
+    white-space: pre-wrap; word-break: break-word; background: #0a0c10;
+    font: 12px/1.5 ui-monospace, "SF Mono", Menlo, monospace; color: #c7cdd8;
   }
-  .keys { display: flex; flex-wrap: wrap; gap: 6px; padding: 8px 10px; border-top: 1px solid var(--border); background: var(--panel); }
+  .keys {
+    display: flex; flex-wrap: wrap; gap: 6px; padding: 8px 10px; flex: none;
+    border-top: 1px solid var(--border); background: var(--panel);
+  }
   .keys button {
     background: var(--panel2); color: var(--fg); border: 1px solid var(--border); border-radius: 9px;
-    padding: 9px 12px; font: 13px ui-monospace, monospace; min-width: 42px;
+    padding: 9px 13px; font: 13px ui-monospace, monospace; min-width: 44px;
   }
   .keys button:active { background: var(--accent); color: #06101f; }
-  .composer { display: flex; gap: 8px; padding: 10px; border-top: 1px solid var(--border); background: var(--panel); align-items: flex-end; }
+  .composer {
+    display: flex; gap: 8px; align-items: flex-end; flex: none;
+    padding: 10px 10px calc(env(safe-area-inset-bottom) + 10px);
+    border-top: 1px solid var(--border); background: var(--panel);
+  }
   .composer textarea {
     flex: 1; resize: none; background: var(--panel2); color: var(--fg); border: 1px solid var(--border);
-    border-radius: 11px; padding: 10px 12px; font: 14px -apple-system, system-ui, sans-serif; max-height: 120px;
+    border-radius: 11px; padding: 11px 12px; font: 15px -apple-system, system-ui, sans-serif; max-height: 120px;
   }
   .composer button.send {
     background: var(--accent); color: #06101f; border: none; border-radius: 11px; font-weight: 700;
-    padding: 0 16px; height: 42px; flex: none;
+    padding: 0 18px; height: 44px; flex: none;
   }
   .composer button.send:disabled { opacity: .4; }
 </style>
 </head>
 <body>
   <header>
-    <span class="logo">&gt;_<b>wmux</b> remote</span>
-    <span id="conn"><span class="dot"></span><span id="connText">connecting...</span></span>
+    <button class="back" id="back" style="display:none" aria-label="Back to tabs">
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><polyline points="15 18 9 12 15 6"></polyline></svg>
+      Tabs
+    </button>
+    <span class="logo" id="logo">&gt;_<b>wmux</b> remote</span>
+    <span class="htitle" id="htitle" style="display:none"></span>
+    <span class="badge" id="hbadge" style="display:none"></span>
+    <span id="conn"><span class="dot"></span><span class="label" id="connText">connecting</span></span>
   </header>
 
-  <div class="wrap">
-    <div id="list"></div>
-    <div id="empty" class="empty" style="display:none">No tabs yet. Open a terminal in wmux on your laptop.</div>
-  </div>
+  <div id="list"></div>
 
   <div id="detail">
-    <div class="dhead">
-      <button class="back" id="back">&lsaquo;</button>
-      <span class="title" id="dtitle"></span>
-      <span class="badge" id="dbadge"></span>
-    </div>
     <pre id="out"></pre>
     <div class="keys">
       <button data-k="up">&uarr;</button>
@@ -112,7 +124,7 @@
       <button data-k="n">n</button>
     </div>
     <div class="composer">
-      <textarea id="msg" rows="1" placeholder="Type a prompt... (sent + Enter)"></textarea>
+      <textarea id="msg" rows="1" placeholder="Type a prompt... (Send adds Enter)"></textarea>
       <button class="send" id="send">Send</button>
     </div>
   </div>
@@ -130,13 +142,18 @@ var T = new URLSearchParams(location.search).get('t') || '';
 var STATE_COLORS = { working: 'working', done: 'done', 'needs-input': 'needs', idle: 'idle' };
 var tabs = [];
 var sel = null;
-var lastTailLen = 0;
+var lastTail = '';
 
 function $(id) { return document.getElementById(id); }
 function api(path) { return path + (path.indexOf('?') >= 0 ? '&' : '?') + 't=' + encodeURIComponent(T); }
 function setConn(ok) {
   $('conn').className = ok ? 'ok' : 'bad';
-  $('connText').textContent = ok ? 'connected' : 'offline';
+  $('connText').textContent = ok ? 'live' : 'offline';
+}
+
+function tabById(id) {
+  for (var i = 0; i < tabs.length; i++) if (tabs[i].tabId === id) return tabs[i];
+  return null;
 }
 
 async function poll() {
@@ -146,14 +163,20 @@ async function poll() {
     var data = await r.json();
     tabs = data.tabs || [];
     setConn(true);
+    if (sel && !tabById(sel)) closeTab(); // tab disappeared
     render();
+    syncHeader();
     if (sel) pollTail();
   } catch (e) { setConn(false); }
 }
 
 function render() {
   var list = $('list');
-  $('empty').style.display = tabs.length ? 'none' : 'block';
+  if (!tabs.length) {
+    list.innerHTML =
+      '<div class="empty">No tabs yet.<br />Open a terminal in wmux on your laptop.</div>';
+    return;
+  }
   list.innerHTML = '';
   for (var i = 0; i < tabs.length; i++) {
     var t = tabs[i];
@@ -163,29 +186,45 @@ function render() {
     el.innerHTML =
       '<span class="dot d-' + s + (t.state === 'needs-input' ? ' needs-pulse' : '') + '"></span>' +
       '<span class="meta"><div class="title"></div><div class="sub"></div></span>' +
-      '<span class="badge s-' + s + '">' + t.state + '</span>';
+      '<span class="badge s-' + s + '">' + t.state + '</span>' +
+      '<span class="chev">&rsaquo;</span>';
     el.querySelector('.title').textContent = t.title || '(untitled)';
     el.querySelector('.sub').textContent = t.workspace || '';
     (function (id) { el.onclick = function () { openTab(id); }; })(t.tabId);
     list.appendChild(el);
   }
-  if (sel) {
-    var cur = null;
-    for (var j = 0; j < tabs.length; j++) if (tabs[j].tabId === sel) cur = tabs[j];
-    if (cur) {
-      var cs = STATE_COLORS[cur.state] || 'idle';
-      $('dtitle').textContent = cur.title || '(untitled)';
-      var b = $('dbadge'); b.className = 'badge s-' + cs; b.textContent = cur.state;
-    }
+}
+
+function syncHeader() {
+  var inDetail = !!sel;
+  $('back').style.display = inDetail ? 'flex' : 'none';
+  $('logo').style.display = inDetail ? 'none' : 'inline';
+  $('htitle').style.display = inDetail ? 'block' : 'none';
+  $('hbadge').style.display = inDetail ? 'inline' : 'none';
+  if (inDetail) {
+    var t = tabById(sel);
+    var s = t ? (STATE_COLORS[t.state] || 'idle') : 'idle';
+    $('htitle').textContent = t ? (t.title || '(untitled)') : '';
+    var b = $('hbadge');
+    b.className = 'badge s-' + s + (t && t.state === 'needs-input' ? ' needs-pulse' : '');
+    b.textContent = t ? t.state : '';
   }
 }
 
 function openTab(id) {
-  sel = id; lastTailLen = 0;
+  sel = id; lastTail = '';
   $('out').textContent = '';
+  $('list').style.display = 'none';
   $('detail').classList.add('show');
-  render();
+  syncHeader();
   pollTail();
+}
+
+function closeTab() {
+  sel = null;
+  $('detail').classList.remove('show');
+  $('list').style.display = 'block';
+  syncHeader();
 }
 
 async function pollTail() {
@@ -193,12 +232,12 @@ async function pollTail() {
   try {
     var r = await fetch(api('/api/tail/' + encodeURIComponent(sel)), { cache: 'no-store' });
     if (!r.ok) return;
-    var txt = await r.text();
-    var out = $('out');
-    var atBottom = out.scrollHeight - out.scrollTop - out.clientHeight < 40;
-    if (txt.length !== lastTailLen) {
+    var txt = (await r.text()).replace(/[ \t]+$/gm, '').replace(/\n+$/, '');
+    if (txt !== lastTail) {
+      var out = $('out');
+      var atBottom = out.scrollHeight - out.scrollTop - out.clientHeight < 60;
       out.textContent = txt;
-      lastTailLen = txt.length;
+      lastTail = txt;
       if (atBottom) out.scrollTop = out.scrollHeight;
     }
   } catch (e) {}
@@ -226,7 +265,7 @@ for (var k = 0; k < keyBtns.length; k++) {
   })(keyBtns[k]);
 }
 
-$('back').onclick = function () { sel = null; $('detail').classList.remove('show'); };
+$('back').onclick = closeTab;
 
 $('send').onclick = function () {
   var ta = $('msg');
