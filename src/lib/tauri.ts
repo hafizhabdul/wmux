@@ -150,6 +150,7 @@ export interface Settings {
   mentionKeywords: string[];
   themeName: string;
   remoteEnabled: boolean;
+  usageAlertPercent: number;
 }
 
 export async function loadSettings(): Promise<Settings> {
@@ -236,6 +237,25 @@ export async function getCostTotal(): Promise<CostSummary> {
 
 export async function getCostSessions(limit = 20): Promise<SessionCost[]> {
   return invoke<SessionCost[]>("get_cost_sessions", { limit });
+}
+
+// ---- Claude plan usage (5h session + weekly limits, from status line dump) ----
+
+export interface RateLimitWindow {
+  used_percentage?: number;
+  resets_at?: number; // unix seconds
+}
+
+export interface ClaudeUsage {
+  updatedAt: number; // unix seconds — when the status line last wrote this
+  model?: string;
+  costUsd?: number;
+  contextPct?: number;
+  rateLimits?: Record<string, RateLimitWindow | null> | null;
+}
+
+export async function getClaudeUsage(): Promise<ClaudeUsage | null> {
+  return invoke<ClaudeUsage | null>("get_claude_usage");
 }
 
 // ---- SSH remote ----

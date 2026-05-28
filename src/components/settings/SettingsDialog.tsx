@@ -40,6 +40,7 @@ export function SettingsDialog({ open, onClose }: SettingsDialogProps) {
   const mentionKeywords = useSettingsStore((s) => s.mentionKeywords);
   const themeName = useSettingsStore((s) => s.themeName);
   const remoteEnabled = useSettingsStore((s) => s.remoteEnabled);
+  const usageAlertPercent = useSettingsStore((s) => s.usageAlertPercent);
   const storeUpdate = useSettingsStore((s) => s.update);
 
   const [remoteInfo, setRemoteInfo] = useState<RemoteInfo | null>(null);
@@ -54,6 +55,7 @@ export function SettingsDialog({ open, onClose }: SettingsDialogProps) {
         mentionKeywords,
         themeName,
         remoteEnabled,
+        usageAlertPercent,
       });
     }
   }, [
@@ -65,6 +67,7 @@ export function SettingsDialog({ open, onClose }: SettingsDialogProps) {
     mentionKeywords,
     themeName,
     remoteEnabled,
+    usageAlertPercent,
   ]);
 
   useEffect(() => {
@@ -282,6 +285,25 @@ export function SettingsDialog({ open, onClose }: SettingsDialogProps) {
                       update("scrollback", Number(e.target.value) || 2000)
                     }
                     className="w-32 rounded bg-secondary px-2 py-1 font-mono text-sm outline-none focus:ring-1 focus:ring-primary"
+                  />
+                </Field>
+                <Field
+                  label="Plan-usage alert (%)"
+                  hint="Pop an OS notification when your Claude 5-hour or weekly usage crosses this percentage. Set 0 to turn off. Shown in the Plan usage widget below the cost tracker."
+                >
+                  <input
+                    type="number"
+                    min={0}
+                    max={100}
+                    step={5}
+                    value={draft.usageAlertPercent}
+                    onChange={(e) =>
+                      update(
+                        "usageAlertPercent",
+                        Math.max(0, Math.min(100, Number(e.target.value) || 0)),
+                      )
+                    }
+                    className="w-24 rounded bg-secondary px-2 py-1 font-mono text-sm outline-none focus:ring-1 focus:ring-primary"
                   />
                 </Field>
               </div>

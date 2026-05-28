@@ -72,6 +72,14 @@ pub struct Settings {
     /// Remote access (phone over Tailscale) on/off. Default off; opt-in.
     #[serde(default)]
     pub remote_enabled: bool,
+    /// Fire an OS notification when Claude plan usage (5h/weekly) crosses this
+    /// percentage. 0 disables. Default 80.
+    #[serde(default = "default_usage_alert")]
+    pub usage_alert_percent: u16,
+}
+
+fn default_usage_alert() -> u16 {
+    80
 }
 
 fn default_theme() -> String {
@@ -87,6 +95,7 @@ impl Default for Settings {
             mention_keywords: vec![],
             theme_name: default_theme(),
             remote_enabled: false,
+            usage_alert_percent: default_usage_alert(),
         }
     }
 }

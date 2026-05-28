@@ -34,6 +34,7 @@ import type { MentionEvent } from "@/lib/tauri";
 import { setMentionKeywords } from "@/lib/tauri";
 import { useBrowserStore } from "@/stores/browserStore";
 import { useRemoteSync } from "@/hooks/useRemoteSync";
+import { usePlanUsageAlerts } from "@/hooks/usePlanUsageAlerts";
 import { useQuery } from "@tanstack/react-query";
 import { cn } from "@/lib/utils";
 
@@ -52,6 +53,9 @@ export default function App() {
 
   // Push tab/agent-state snapshots to the backend remote server (phone view).
   useRemoteSync();
+
+  // Desktop notification when Claude plan usage crosses the configured %.
+  usePlanUsageAlerts();
 
   // Terminals are kept alive across React remounts (pane-tree restructure,
   // tab/workspace switch) and only torn down when a tab is actually removed

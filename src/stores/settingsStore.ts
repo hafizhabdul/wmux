@@ -19,6 +19,7 @@ const DEFAULTS: Settings = {
   mentionKeywords: [],
   themeName: "wmux-default",
   remoteEnabled: false,
+  usageAlertPercent: 80,
 };
 
 export const useSettingsStore = create<SettingsStore>((set, get) => ({
@@ -47,6 +48,7 @@ export const useSettingsStore = create<SettingsStore>((set, get) => ({
       mentionKeywords: next.mentionKeywords,
       themeName: next.themeName,
       remoteEnabled: next.remoteEnabled,
+      usageAlertPercent: next.usageAlertPercent,
     };
     set(patch);
     if (patch.remoteEnabled !== undefined) {

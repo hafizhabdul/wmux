@@ -9,6 +9,7 @@ pub mod pty;
 pub mod remote;
 pub mod ssh;
 pub mod tray;
+pub mod usage;
 
 use dashmap::DashMap;
 use mention::MentionWatcher;
@@ -112,6 +113,7 @@ pub fn run() {
             remote::get_remote_info,
             remote::set_remote_enabled,
             remote::remote_update_snapshot,
+            usage::get_claude_usage,
         ])
         .run(tauri::generate_context!())
         .expect("error while running tauri application");

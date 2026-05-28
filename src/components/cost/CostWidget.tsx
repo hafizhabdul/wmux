@@ -1,7 +1,13 @@
 import { useState } from "react";
 import { useQuery } from "@tanstack/react-query";
-import { DollarSign, TrendingUp, X } from "lucide-react";
-import { getCostToday, getCostTotal, getCostSessions } from "@/lib/tauri";
+import { DollarSign, TrendingUp, X, Gauge } from "lucide-react";
+import {
+  getCostToday,
+  getCostTotal,
+  getCostSessions,
+  getClaudeUsage,
+  type RateLimitWindow,
+} from "@/lib/tauri";
 import { cn } from "@/lib/utils";
 
 function formatTokens(n: number): string {
@@ -56,6 +62,139 @@ export function CostWidgetCompact({ onClick }: { onClick: () => void }) {
       <span>{formatTokens(totalTokens)} tok</span>
       <span className="ml-auto text-muted-foreground/40">today</span>
     </button>
+  );
+}
+
+// ---- Plan usage (5h session + weekly limits) ----
+
+function pctBarColor(p: number): string {
+  if (p >= 80) return "bg-red-500";
+  if (p >= 50) return "bg-yellow-500";
+  return "bg-agent-done";
+}
+
+function resetText(resetsAt?: number): string {
+  if (!resetsAt) return "";
+  const mins = Math.round((resetsAt * 1000 - Date.now()) / 60_000);
+  if (mins <= 0) return "";
+  if (mins >= 1440) return `${Math.floor(mins / 1440)}d${Math.floor((mins % 1440) / 60)}h`;
+  if (mins >= 60) return `${Math.floor(mins / 60)}h${mins % 60}m`;
+  return `${mins}m`;
+}
+
+function UsageBar({
+  label,
+  win,
+}: {
+  label: string;
+  win: RateLimitWindow;
+}) {
+  const pct = Math.min(100, Math.max(0, win.used_percentage ?? 0));
+  const rt = resetText(win.resets_at);
+  return (
+    <div
+      className="flex items-center gap-1.5 text-muted-foreground"
+      title={`${label} window: ${pct.toFixed(0)}% used${rt ? `, resets ${rt}` : ""}`}
+    >
+      <span className="w-5 shrink-0 text-muted-foreground/60">{label}</span>
+      <div className="h-1.5 flex-1 overflow-hidden rounded-full bg-secondary">
+        <div
+          className={cn("h-full rounded-full transition-all", pctBarColor(pct))}
+          style={{ width: `${pct}%` }}
+        />
+      </div>
+      <span className="w-7 shrink-0 text-right text-foreground">
+        {Math.round(pct)}%
+      </span>
+      <span className="w-12 shrink-0 text-right text-muted-foreground/50">
+        {rt}
+      </span>
+    </div>
+  );
+}
+
+/** Pull the 5h + weekly windows out of the loosely-typed rateLimits object. */
+function pickWindows(rl: Record<string, RateLimitWindow | null> | null | undefined) {
+  if (!rl) return { fiveHour: null as RateLimitWindow | null, weekly: null as RateLimitWindow | null };
+  const fiveHour = rl["five_hour"] ?? null;
+  const weekly = rl["weekly"] ?? rl["seven_day"] ?? rl["week"] ?? null;
+  return { fiveHour, weekly };
+}
+
+/** Compact plan-usage widget for the sidebar footer (below cost). */
+export function PlanUsageCompact() {
+  const { data } = useQuery({
+    queryKey: ["claude-usage"],
+    queryFn: getClaudeUsage,
+    refetchInterval: 30_000,
+    staleTime: 25_000,
+  });
+  const { fiveHour, weekly } = pickWindows(data?.rateLimits);
+  if (!fiveHour || fiveHour.used_percentage == null) return null;
+  return (
+    <div className="flex flex-col gap-1 px-3 py-1.5 font-mono text-[10px]">
+      <div className="flex items-center gap-1 text-muted-foreground/40">
+        <Gauge className="size-2.5" />
+        <span className="uppercase tracking-wider">Plan usage</span>
+      </div>
+      <UsageBar label="5h" win={fiveHour} />
+      {weekly && weekly.used_percentage != null && (
+        <UsageBar label="wk" win={weekly} />
+      )}
+    </div>
+  );
+}
+
+/** Fuller plan-limits card for the cost modal. */
+function PlanLimitsCard() {
+  const { data } = useQuery({
+    queryKey: ["claude-usage"],
+    queryFn: getClaudeUsage,
+    refetchInterval: 15_000,
+  });
+  const { fiveHour, weekly } = pickWindows(data?.rateLimits);
+
+  if (!fiveHour || fiveHour.used_percentage == null) {
+    return (
+      <div className="rounded-lg border border-border bg-card/50 p-4 font-mono text-[11px] text-muted-foreground">
+        <div className="mb-1 flex items-center gap-1.5 text-foreground">
+          <Gauge className="size-3.5" /> Plan limits
+        </div>
+        No plan-usage data yet — run a Claude Code session in any tab and the
+        5-hour / weekly limits will appear here (read from its status line).
+      </div>
+    );
+  }
+
+  const ageMin =
+    data?.updatedAt != null
+      ? Math.round(Date.now() / 1000 / 60 - data.updatedAt / 60)
+      : null;
+  const ageText =
+    ageMin == null
+      ? ""
+      : ageMin <= 1
+        ? "updated just now"
+        : ageMin >= 60
+          ? `updated ${Math.floor(ageMin / 60)}h ago`
+          : `updated ${ageMin}m ago`;
+
+  return (
+    <div className="rounded-lg border border-border bg-card/50 p-4">
+      <div className="mb-3 flex items-center gap-1.5 font-mono text-[10px] uppercase tracking-wider text-muted-foreground/60">
+        <Gauge className="size-3" /> Plan limits
+      </div>
+      <div className="flex flex-col gap-2 font-mono text-xs">
+        <UsageBar label="5h" win={fiveHour} />
+        {weekly && weekly.used_percentage != null && (
+          <UsageBar label="wk" win={weekly} />
+        )}
+      </div>
+      <div className="mt-2 font-mono text-[10px] text-muted-foreground/50">
+        {ageText}
+        {ageText && " · "}from Claude Code status line
+      </div>
+    </div>
   );
 }
 
@@ -136,7 +275,12 @@ export function CostDetailModal({
         </div>
 
         <div className="flex-1 overflow-y-auto p-4">
-          {tab === "today" && today && <SummaryCard data={today} label="Today" />}
+          {tab === "today" && (
+            <div className="flex flex-col gap-3">
+              <PlanLimitsCard />
+              {today && <SummaryCard data={today} label="Today" />}
+            </div>
+          )}
           {tab === "all" && total && (
             <SummaryCard data={total} label="All time" />
           )}

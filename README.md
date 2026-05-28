@@ -111,38 +111,47 @@ Use case: agent A finishes a long task, posts to `#results`; agent B (in another
 
 ## Screenshots
 
-> Some regions (workspace names, file paths, a personal portfolio) are blurred — they're from real daily-driver sessions.
+<details>
+<summary>📸 <strong>Click to expand the gallery</strong> — real daily-driver sessions (workspace names, paths & a personal portfolio are blurred).</summary>
 
-### Main view — terminal with a live Claude Code session
+<br />
+
+**Main view** — terminal with a live Claude Code session
 ![Main UI](assets/screenshots/01-main-ui.png)
 
-### Command palette — search every action (Ctrl+K)
+**Command palette** — search every action (Ctrl+K)
 ![Command palette](assets/screenshots/02-command-palette.png)
 
-### Nested splits — many panes in one tab
+**Nested splits** — many panes in one tab
 ![Splits](assets/screenshots/06-splits.png)
 
-### Right-click pane menu — copy / paste / split / clear / close
+**Right-click pane menu** — copy / paste / split / clear / close
 ![Pane context menu](assets/screenshots/07-context-menu.png)
 
-### Move a tab between workspaces
+**Move a tab between workspaces**
 ![Move to workspace](assets/screenshots/08-move-to-workspace.png)
 
-### Cost tracker — Claude Code token usage live
+**Cost tracker** — Claude Code token usage live
 ![Cost tracker](assets/screenshots/05-cost-tracker.png)
 
-### Settings & themes — live-apply, 8 presets
+**Settings & themes** — live-apply, 8 presets
 ![Settings and themes](assets/screenshots/03-settings-themes.png)
 
-### Cross-agent mailbox
+**Cross-agent mailbox**
 ![Mailbox](assets/screenshots/04-mailbox.png)
 
-### Embedded browser — localhost preview in a docked pane
+**Embedded browser** — localhost preview in a docked pane
 ![Browser pane](assets/screenshots/09-browser-pane.png)
 
-### Phone remote — reply to your agent over Tailscale
-<!-- Capture from your iPhone (see assets/screenshots/CAPTURE.md) and save as 10-remote-phone.png -->
-![Phone remote](assets/screenshots/10-remote-phone.png)
+**Phone remote over Tailscale** — every tab's live agent state on your phone, and reply straight into the real session
+
+<p>
+<img src="assets/screenshots/10-remote-phone.png" width="280" alt="Phone remote — tab list with live agent state" />
+&nbsp;&nbsp;
+<img src="assets/screenshots/11-remote-detail.png" width="280" alt="Phone remote — terminal view + reply box" />
+</p>
+
+</details>
 
 ## Features in detail
 

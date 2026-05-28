@@ -7,6 +7,12 @@ versioning follows [SemVer](https://semver.org/spec/v2.0.0.html).
 ## [Unreleased]
 
 ### Added
+- **Plan usage widget** — shows your Claude subscription limits (5-hour session +
+  weekly) right under the cost tracker, so you don't have to keep opening
+  claude.ai/settings/usage. Reads `rate_limits` from Claude Code's status-line
+  payload (dumped to a local file by the status line script) — no network/API
+  call. Optional desktop notification when usage crosses a configurable % (default
+  80, set 0 to disable) in Settings → Behavior.
 - **Remote access from your phone over Tailscale** — a tiny HTTP server bound
   only to the machine's tailnet IP (`100.64.0.0/10`), token-protected. From a
   phone on the same tailnet you see every tab's live agent state and type
