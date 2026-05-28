@@ -8,7 +8,8 @@
 
 /**
  * Fallback cwd for new tabs when the user hasn't set settings.defaultCwd.
- * Override per-machine in Settings → Behavior → Default working directory.
- * Set to `undefined` to let the shell pick its own start dir (home).
+ * `undefined` lets the shell pick its own start dir (home) — the portable
+ * default. Each user sets their preferred folder in
+ * Settings → Behavior → Default working directory (persisted per-machine).
  */
-export const FALLBACK_CWD: string | undefined = "D:\\HAFIZH_MIGRASI\\KODING HAFIZH";
+export const FALLBACK_CWD: string | undefined = undefined;

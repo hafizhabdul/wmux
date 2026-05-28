@@ -255,7 +255,7 @@ export function SettingsDialog({ open, onClose }: SettingsDialogProps) {
                       onChange={(e) =>
                         update("defaultCwd", e.target.value || null)
                       }
-                      placeholder="D:\HAFIZH_MIGRASI\KODING HAFIZH"
+                      placeholder="e.g. C:\Users\you\projects (leave empty for home)"
                       className="w-full rounded bg-secondary px-2 py-1 font-mono text-xs outline-none focus:ring-1 focus:ring-primary"
                     />
                     <button

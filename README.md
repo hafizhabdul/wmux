@@ -111,36 +111,37 @@ Use case: agent A finishes a long task, posts to `#results`; agent B (in another
 
 ## Screenshots
 
-> 📸 Screenshots below are placeholders. To fill them, run `bun run tauri dev` and capture each of these views. Save as PNG in `assets/screenshots/` with the matching filename. See [`assets/screenshots/CAPTURE.md`](assets/screenshots/CAPTURE.md) for exact framing notes.
+> Some regions (workspace names, file paths, a personal portfolio) are blurred — they're from real daily-driver sessions.
 
-### Main view — multi-pane terminal with agent state ring
+### Main view — terminal with a live Claude Code session
 ![Main UI](assets/screenshots/01-main-ui.png)
 
-### Nested splits — 4 panes in a 2×2 grid
-![Splits](assets/screenshots/02-splits.png)
+### Command palette — search every action (Ctrl+K)
+![Command palette](assets/screenshots/02-command-palette.png)
 
-### Agent state detection — Claude Code working / done / needs-input
-![Agent detection](assets/screenshots/03-agent-detection.png)
+### Nested splits — many panes in one tab
+![Splits](assets/screenshots/06-splits.png)
 
-### Mailbox — cross-agent communication channels
-![Mailbox](assets/screenshots/04-mailbox.png)
+### Right-click pane menu — copy / paste / split / clear / close
+![Pane context menu](assets/screenshots/07-context-menu.png)
+
+### Move a tab between workspaces
+![Move to workspace](assets/screenshots/08-move-to-workspace.png)
 
 ### Cost tracker — Claude Code token usage live
 ![Cost tracker](assets/screenshots/05-cost-tracker.png)
 
-### SSH remote connection dialog
-![SSH dialog](assets/screenshots/06-ssh-dialog.png)
+### Settings & themes — live-apply, 8 presets
+![Settings and themes](assets/screenshots/03-settings-themes.png)
 
-### Settings
-![Settings](assets/screenshots/07-settings.png)
+### Cross-agent mailbox
+![Mailbox](assets/screenshots/04-mailbox.png)
 
 ### Embedded browser — localhost preview in a docked pane
-![Browser pane](assets/screenshots/08-browser-pane.png)
-
-### Themes — 8 built-in presets, live-apply
-![Themes](assets/screenshots/09-themes.png)
+![Browser pane](assets/screenshots/09-browser-pane.png)
 
 ### Phone remote — reply to your agent over Tailscale
+<!-- Capture from your iPhone (see assets/screenshots/CAPTURE.md) and save as 10-remote-phone.png -->
 ![Phone remote](assets/screenshots/10-remote-phone.png)
 
 ## Features in detail
@@ -208,14 +209,25 @@ Open the dialog via Ctrl+K → "New SSH connection..." or the sidebar shell pick
 <details>
 <summary><strong>Phone remote control (over Tailscale)</strong></summary>
 
-Reply to your agent from your phone without being at your desk. Enable it in Settings → Remote (phone); wmux then runs a tiny HTTP server bound **only** to your Tailscale interface (the `100.64.0.0/10` CGNAT range), so it's unreachable from regular WiFi/LAN. Every request also needs a secret token (stored in `%APPDATA%\wmux\remote-token.txt` and embedded in the URL shown in Settings).
+Reply to your agent from your phone without being at your desk. It runs over [Tailscale](https://tailscale.com) — a free private mesh VPN — so your terminal is **never exposed to the public internet**.
+
+**Setup (one-time):**
+1. Install Tailscale on **this PC** ([tailscale.com/download](https://tailscale.com/download)) and sign in.
+2. Install the **Tailscale app on your phone** and sign in to the **same account**.
+3. In wmux: **Settings → Remote (phone)** → toggle **Enable remote access** → **Save**.
+4. Copy the **Phone URL** shown there (it contains your machine's tailnet IP + a secret token) and open it in your phone's browser. On iOS, *Share → Add to Home Screen* gives it an app icon.
+
+**How it works:** wmux runs a tiny HTTP server bound **only** to your Tailscale interface (the `100.64.0.0/10` range), so it's unreachable from regular WiFi/LAN. Every request also needs the secret token (auto-generated per machine, stored in `%APPDATA%\wmux\remote-token.txt`, embedded in the URL). The toggle is **off by default** — opt-in only.
 
 On the phone you get a mobile page that:
 - lists every tab with its live agent-state dot (pushed from the desktop UI),
-- shows the **rendered** terminal screen for a tab — output is run through a headless `vt100` emulator on the backend, so you see the actual screen grid instead of a raw escape-code stream,
+- shows the **rendered** terminal screen for a tab — output runs through a headless `vt100` emulator on the backend, so you see the actual screen grid instead of a raw escape-code stream,
 - lets you type a reply (multi-line, sent as a bracketed paste so it lands intact) plus quick keys (↑ ↓ ⏎ esc ^C 1/2/3 y/n) — written straight into the real PTY on your machine.
 
-Note: it's connectivity + reply only, not push — Tailscale can't wake a locked phone, so you check the page rather than getting buzzed. If the phone can't connect, allow inbound port `8473` through Windows Firewall.
+**Notes:**
+- It's connectivity + reply, not push — Tailscale can't wake a locked phone, so you open the page to check rather than getting buzzed.
+- No Tailscale interface → the server simply doesn't start and Settings shows "No Tailscale interface detected"; every other wmux feature still works.
+- If the phone can't connect, allow inbound port `8473` through Windows Firewall.
 
 </details>
 
@@ -267,7 +279,7 @@ The estimated $ figure uses Sonnet 4.6 pricing as baseline (`$3/Mtok in, $15/Mto
 └──────────────────────────────────────────────────────────────────────┘
 ```
 
-Key design decisions documented in [`DECISIONS.md`](DECISIONS.md). Session log + roadmap detail in [`PROGRESS.md`](PROGRESS.md).
+Key design decisions are documented in [`DECISIONS.md`](DECISIONS.md).
 
 ## Comparison vs alternatives
 
@@ -288,96 +300,11 @@ Key design decisions documented in [`DECISIONS.md`](DECISIONS.md). Session log +
 | Installer size                  | 2.2 MB | n/a                                       | n/a                                                     | Store            |
 | License                         | MIT  | GPL-3.0                                     | MIT                                                     | MIT              |
 
-## Roadmap
-
-### Shipped (v0.1.0)
-- ✅ Multi-tab + workspaces
-- ✅ True tree pane splits
-- ✅ Right-click context menu
-- ✅ Agent state detection (Claude Code, hybrid adapter)
-- ✅ Embedded browser pane + localhost intercept
-- ✅ Cross-agent mailbox + CLI helpers
-- ✅ Cost tracker
-- ✅ Live git branch + cwd auto-track
-- ✅ SSH remote workspace (via OpenSSH client) + `known_hosts` quick-connect
-- ✅ Phone remote control over Tailscale (live state + reply, vt100-rendered, token-gated)
-- ✅ Move tab between workspaces (right-click)
-- ✅ Persistence (tabs, workspaces, splits, settings)
-- ✅ Tray icon + hide-to-tray
-- ✅ Single-instance guard
-- ✅ Command palette
-- ✅ Settings UI + native folder picker for default cwd
-- ✅ 8 terminal themes + live-apply font/scrollback (no restart) + `Ctrl +/-/0` font zoom
-
-### Planned
-- ⬜ Code signing (Azure Trusted Signing) — remove SmartScreen warning
-- ⬜ Auto-updater (`tauri-plugin-updater` + GitHub Releases)
-- ⬜ Generic PTY agent adapter (aider, Cursor CLI, Codex CLI — currently only Claude Code is detected reliably)
-- ⬜ Listening ports detection in sidebar (`windows-rs` iphlpapi)
-- ⬜ Scrollback persistence across restarts (LZ4-compressed per pane)
-- ⬜ More precise `needs-input` detection (parse `tool_use` blocks in assistant messages)
-- ⬜ Command logs viewer + replay
-- ⬜ Custom user-defined themes (beyond the 8 built-ins)
-
-### Known limitations
+## Known limitations
 - 🟡 **No code signing** → SmartScreen warning on first install. Workaround: right-click installer → Properties → Unblock.
 - 🟡 **Agent detection works for Claude Code only.** Other CLI agents fall back to generic (no detection — terminal still works, just no visual ring).
 - 🟡 **Embedded browser** is iframe-based — works for localhost; external URLs (Google, etc.) that set `X-Frame-Options: DENY` open in default OS browser instead.
 - 🟡 **Single-window app.** Tear-off panes / multi-window not supported.
-
-## Development
-
-### Project layout
-```
-wmux/
-├── src/                              # React frontend
-│   ├── components/
-│   │   ├── terminal/                 # xterm.js wrapper + PaneTree
-│   │   ├── sidebar/                  # workspaces + tab list + cost widget
-│   │   ├── palette/                  # Ctrl+K command palette
-│   │   ├── mailbox/                  # cross-agent channels UI
-│   │   ├── cost/                     # cost tracker widget + modal
-│   │   ├── settings/                 # settings dialog
-│   │   ├── ssh/                      # SSH connect dialog
-│   │   └── browser/                  # embedded iframe pane
-│   ├── stores/                       # Zustand stores
-│   ├── lib/                          # Tauri IPC wrapper, cwd detection, pane tree ops
-│   └── styles.css                    # Tailwind v4 + dark theme
-├── src-tauri/                        # Rust backend
-│   └── src/
-│       ├── pty.rs                    # conpty wrapper
-│       ├── commands.rs               # PTY IPC handlers
-│       ├── agent.rs                  # Claude Code JSONL detection
-│       ├── mailbox.rs                # channels file persistence
-│       ├── cost.rs                   # Claude usage parser
-│       ├── ssh.rs                    # ssh.exe arg builder + ~/.ssh/config parser
-│       ├── metadata.rs               # git status + home dir
-│       ├── persistence.rs            # settings/state save/load
-│       └── tray.rs                   # system tray icon
-├── scripts/
-│   ├── gen-icon.py                   # regenerate app icon from PIL script
-│   └── gen-banner.py                 # regenerate README banner
-├── assets/                            # banner.png + screenshots/
-├── DECISIONS.md                       # locked design decisions
-└── PROGRESS.md                        # session log + roadmap
-```
-
-### Build commands
-
-```powershell
-bun run dev              # Vite dev server only (no Tauri shell)
-bun run tauri dev        # full app in dev mode (Tauri + Vite + Cargo)
-bun run build            # frontend production build only
-bun run tauri build      # full release installer
-```
-
-### Regenerate assets
-
-```powershell
-python scripts/gen-icon.py
-bun x tauri icon src-tauri/icons/source.png
-python scripts/gen-banner.py
-```
 
 ## License
 

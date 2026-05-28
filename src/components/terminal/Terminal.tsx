@@ -33,6 +33,53 @@ import { openUrl } from "@tauri-apps/plugin-opener";
 const ENCODER = new TextEncoder();
 const DECODER = new TextDecoder();
 
+/**
+ * Keep-alive terminal registry.
+ *
+ * The xterm instance + its PTY live here, keyed by pane uiId, INDEPENDENT of the
+ * React component lifecycle. The Terminal component only *attaches* the live
+ * terminal's DOM into its container on mount and *detaches* on unmount — it
+ * never spawns or kills on incidental unmounts.
+ *
+ * Why: React remounts a Terminal whenever the pane tree restructures (e.g. you
+ * close a sibling pane and a split node collapses to a single leaf). If unmount
+ * killed the PTY, closing one pane would kill the Claude session in another.
+ * PTYs are only torn down via `disposeTerminal`, called when a tab is actually
+ * removed from the store (see App.tsx).
+ */
+interface LiveTerminal {
+  xterm: XTerm;
+  fit: FitAddon;
+  holder: HTMLDivElement;
+  tabId: string | null;
+  cwdDetector: CwdDetector;
+  detectedCwd: string | null;
+  agentStarted: boolean;
+  observer: ResizeObserver | null;
+  disposed: boolean;
+}
+
+const REGISTRY = new Map<string, LiveTerminal>();
+
+/** Tear down a pane's xterm + PTY for good. Call when the tab is removed. */
+export function disposeTerminal(uiId: string) {
+  const lt = REGISTRY.get(uiId);
+  if (!lt) return;
+  REGISTRY.delete(uiId);
+  lt.disposed = true;
+  try {
+    lt.observer?.disconnect();
+  } catch {}
+  stopAgentDetection(uiId).catch(() => {});
+  if (lt.tabId) killPty(lt.tabId).catch(() => {});
+  try {
+    lt.xterm.dispose();
+  } catch {}
+  try {
+    lt.holder.remove();
+  } catch {}
+}
+
 interface TerminalProps {
   uiId: string;
   shell: ShellInfo;
@@ -55,7 +102,11 @@ export function Terminal({
   const fitRef = useRef<FitAddon | null>(null);
   const tabIdRef = useRef<string | null>(null);
   const [error, setError] = useState<string | null>(null);
-  const [ready, setReady] = useState(false);
+  // If a live terminal already exists for this pane (remount), it's ready now.
+  const [ready, setReady] = useState(() => {
+    const lt = REGISTRY.get(uiId);
+    return !!lt && !lt.disposed;
+  });
 
   const setAgentState = useTerminalStore((s) => s.setAgentState);
   const updateTabCwd = useTerminalStore((s) => s.updateTabCwd);
@@ -69,75 +120,124 @@ export function Terminal({
   const scrollbackLines = useSettingsStore((s) => s.scrollback);
   const themeName = useSettingsStore((s) => s.themeName);
 
-  // Mount once
+  // Attach the keep-alive terminal to this container (mount) and detach on
+  // unmount. Spawns the PTY only the first time the pane is created.
   useEffect(() => {
     const container = containerRef.current;
     if (!container) return;
-    let cancelled = false;
-    let resizeObserver: ResizeObserver | null = null;
-    let resizeTimeout: number | null = null;
+
+    const wireRefs = (lt: LiveTerminal) => {
+      xtermRef.current = lt.xterm;
+      fitRef.current = lt.fit;
+      tabIdRef.current = lt.tabId;
+    };
+
+    const observeAndFit = (lt: LiveTerminal) => {
+      const doFit = () => {
+        if (!container.isConnected) return;
+        if (container.offsetWidth === 0 || container.offsetHeight === 0) return;
+        try {
+          lt.fit.fit();
+          if (lt.tabId) {
+            resizePty(lt.tabId, lt.xterm.rows, lt.xterm.cols).catch(() => {});
+          }
+        } catch {}
+      };
+      requestAnimationFrame(doFit);
+      let t: number | null = null;
+      const obs = new ResizeObserver(() => {
+        if (t) window.clearTimeout(t);
+        t = window.setTimeout(doFit, 60);
+      });
+      obs.observe(container);
+      lt.observer = obs;
+    };
+
+    const detach = (lt: LiveTerminal) => {
+      lt.observer?.disconnect();
+      lt.observer = null;
+      try {
+        lt.holder.remove();
+      } catch {}
+      xtermRef.current = null;
+      fitRef.current = null;
+      tabIdRef.current = null;
+    };
+
+    // --- Reattach an existing live terminal (React remount) ---
+    const existing = REGISTRY.get(uiId);
+    if (existing && !existing.disposed) {
+      container.appendChild(existing.holder);
+      wireRefs(existing);
+      observeAndFit(existing);
+      setReady(true);
+      if (existing.tabId) onReady?.(existing.tabId);
+      return () => detach(existing);
+    }
+
+    // --- Fresh create ---
+    const holder = document.createElement("div");
+    holder.style.width = "100%";
+    holder.style.height = "100%";
+    container.appendChild(holder);
+
+    const xterm = new XTerm({
+      fontFamily: '"JetBrains Mono", Consolas, "Courier New", monospace',
+      fontSize: useSettingsStore.getState().fontSize,
+      lineHeight: 1.2,
+      theme: getTheme(useSettingsStore.getState().themeName),
+      cursorBlink: true,
+      cursorStyle: "bar",
+      scrollback: useSettingsStore.getState().scrollback,
+      allowProposedApi: true,
+      convertEol: false,
+    });
+    const fit = new FitAddon();
+    xterm.loadAddon(fit);
+    // Custom link handler: localhost → embedded browser, external → OS default
+    xterm.loadAddon(
+      new WebLinksAddon((_event, uri) => {
+        if (/^https?:\/\/(localhost|127\.0\.0\.1|0\.0\.0\.0)(:\d+)?/i.test(uri)) {
+          useBrowserStore.getState().open(uri);
+        } else {
+          openUrl(uri).catch((err) => console.error("openUrl failed", err));
+        }
+      }),
+    );
+    xterm.open(holder);
+
+    const lt: LiveTerminal = {
+      xterm,
+      fit,
+      holder,
+      tabId: null,
+      cwdDetector: new CwdDetector(),
+      detectedCwd: cwd ?? null,
+      agentStarted: false,
+      observer: null,
+      disposed: false,
+    };
+    REGISTRY.set(uiId, lt);
+    wireRefs(lt);
+    observeAndFit(lt);
 
     (async () => {
       try {
-        const xterm = new XTerm({
-          fontFamily: '"JetBrains Mono", Consolas, "Courier New", monospace',
-          fontSize: useSettingsStore.getState().fontSize,
-          lineHeight: 1.2,
-          theme: getTheme(useSettingsStore.getState().themeName),
-          cursorBlink: true,
-          cursorStyle: "bar",
-          scrollback: useSettingsStore.getState().scrollback,
-          allowProposedApi: true,
-          convertEol: false,
-        });
-        const fit = new FitAddon();
-        xterm.loadAddon(fit);
-        // Custom link handler: localhost → embedded browser, external → OS default
-        xterm.loadAddon(
-          new WebLinksAddon((_event, uri) => {
-            if (/^https?:\/\/(localhost|127\.0\.0\.1|0\.0\.0\.0)(:\d+)?/i.test(uri)) {
-              useBrowserStore.getState().open(uri);
-            } else {
-              openUrl(uri).catch((err) => console.error("openUrl failed", err));
-            }
-          }),
-        );
-        xterm.open(container);
-
-        if (container.offsetWidth > 0 && container.offsetHeight > 0) {
-          try {
-            fit.fit();
-          } catch {}
-        }
-
-        if (cancelled) {
-          xterm.dispose();
-          return;
-        }
-
-        xtermRef.current = xterm;
-        fitRef.current = fit;
-
         const rows = xterm.rows || 24;
         const cols = xterm.cols || 80;
-
-        const cwdDetector = new CwdDetector();
-        let currentDetectedCwd: string | null = cwd ?? null;
-
         const id = await spawnPty(
           { program: shell.program, args: shell.args, cwd, rows, cols },
           (evt) => {
-            const term = xtermRef.current;
-            if (!term) return;
+            if (lt.disposed) return;
             if (evt.type === "output") {
               const bytes = new Uint8Array(evt.data);
-              term.write(bytes);
+              lt.xterm.write(bytes);
 
               // CWD detection via prompt regex / OSC 7
               const text = DECODER.decode(bytes, { stream: true });
-              const newCwd = cwdDetector.feed(text);
-              if (newCwd && newCwd !== currentDetectedCwd) {
-                currentDetectedCwd = newCwd;
+              const newCwd = lt.cwdDetector.feed(text);
+              if (newCwd && newCwd !== lt.detectedCwd) {
+                lt.detectedCwd = newCwd;
                 updateTabCwd(uiId, newCwd);
                 // Restart agent detection with new cwd
                 stopAgentDetection(uiId)
@@ -151,12 +251,9 @@ export function Terminal({
                   });
               }
             } else if (evt.type === "exit") {
-              term.write(
+              lt.xterm.write(
                 `\r\n\x1b[33m[Process exited with code ${evt.data.code}]\x1b[0m\r\n`,
               );
-              // Only call onExit if THIS PTY id is still the live one for the tab.
-              // StrictMode double-mount kills the first spawn; its late exit
-              // event would otherwise stamp the live (second) PTY as exited.
               const currentTabId = useTerminalStore
                 .getState()
                 .tabs.find((t) => t.uiId === uiId)?.tabId;
@@ -166,42 +263,26 @@ export function Terminal({
             }
           },
         );
-        if (cancelled) {
+        if (lt.disposed) {
           killPty(id).catch(() => {});
           return;
         }
+        lt.tabId = id;
         tabIdRef.current = id;
         setReady(true);
         onReady?.(id);
 
         // Start agent detection if cwd available
-        if (cwd) {
+        if (cwd && !lt.agentStarted) {
+          lt.agentStarted = true;
           startAgentDetection(uiId, cwd, (evt) => {
             setAgentState(uiId, evt.state, evt.sessionId);
           }).catch((e) => console.error("agent detection failed", e));
         }
 
-        xterm.onData((data) => {
+        lt.xterm.onData((data) => {
           writePty(id, ENCODER.encode(data)).catch(console.error);
         });
-
-        resizeObserver = new ResizeObserver(() => {
-          if (resizeTimeout) window.clearTimeout(resizeTimeout);
-          resizeTimeout = window.setTimeout(() => {
-            const f = fitRef.current;
-            const t = xtermRef.current;
-            if (!f || !t || !tabIdRef.current) return;
-            if (container.offsetWidth === 0 || container.offsetHeight === 0)
-              return;
-            try {
-              f.fit();
-              resizePty(tabIdRef.current, t.rows, t.cols).catch(console.error);
-            } catch (e) {
-              console.error("resize error", e);
-            }
-          }, 60);
-        });
-        resizeObserver.observe(container);
       } catch (e) {
         const msg = e instanceof Error ? e.message : String(e);
         console.error("Terminal init error", e);
@@ -209,16 +290,7 @@ export function Terminal({
       }
     })();
 
-    return () => {
-      cancelled = true;
-      resizeObserver?.disconnect();
-      if (tabIdRef.current) killPty(tabIdRef.current).catch(() => {});
-      stopAgentDetection(uiId).catch(() => {});
-      xtermRef.current?.dispose();
-      xtermRef.current = null;
-      fitRef.current = null;
-      tabIdRef.current = null;
-    };
+    return () => detach(lt);
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
 

@@ -2,6 +2,7 @@ import { useEffect, useMemo, useState } from "react";
 import { Group, Panel, Separator } from "react-resizable-panels";
 import { Sidebar } from "@/components/sidebar/Sidebar";
 import { PaneTree } from "@/components/terminal/PaneTree";
+import { disposeTerminal } from "@/components/terminal/Terminal";
 import { collectLeafUiIds } from "@/lib/paneTree";
 import { type SerializedPaneNode, serializeTree, deserializeTree } from "@/lib/paneTree";
 import { CommandPalette } from "@/components/palette/CommandPalette";
@@ -51,6 +52,20 @@ export default function App() {
 
   // Push tab/agent-state snapshots to the backend remote server (phone view).
   useRemoteSync();
+
+  // Terminals are kept alive across React remounts (pane-tree restructure,
+  // tab/workspace switch) and only torn down when a tab is actually removed
+  // from the store. Watch for removed uiIds and dispose their xterm + PTY.
+  useEffect(() => {
+    let prev = new Set(useTerminalStore.getState().tabs.map((t) => t.uiId));
+    return useTerminalStore.subscribe((state) => {
+      const cur = new Set(state.tabs.map((t) => t.uiId));
+      for (const id of prev) {
+        if (!cur.has(id)) disposeTerminal(id);
+      }
+      prev = cur;
+    });
+  }, []);
 
   const { data: shells } = useQuery({
     queryKey: ["shells"],

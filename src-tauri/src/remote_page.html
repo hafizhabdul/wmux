@@ -233,6 +233,9 @@ async function pollTail() {
     var r = await fetch(api('/api/tail/' + encodeURIComponent(sel)), { cache: 'no-store' });
     if (!r.ok) return;
     var txt = (await r.text()).replace(/[ \t]+$/gm, '').replace(/\n+$/, '');
+    // Collapse Claude Code's full-width rule lines so they don't wrap into a
+    // wall of dashes/underscores on a narrow phone screen.
+    txt = txt.replace(/([─━═_—–-])\1{7,}/g, '$1$1$1$1');
     if (txt !== lastTail) {
       var out = $('out');
       var atBottom = out.scrollHeight - out.scrollTop - out.clientHeight < 60;
@@ -271,8 +274,11 @@ $('send').onclick = function () {
   var ta = $('msg');
   var v = ta.value;
   if (!v) return;
-  // bracketed paste so multi-line stays intact, then Enter to submit
-  sendData(ESC + '[200~' + v + ESC + '[201~' + CR);
+  // Bracketed paste keeps multi-line intact. Send Enter as a SEPARATE write a
+  // beat later, otherwise the TUI (Claude Code) treats a CR glued to the paste
+  // end-marker as paste body and the prompt never submits.
+  sendData(ESC + '[200~' + v + ESC + '[201~');
+  setTimeout(function () { sendData(CR); }, 220);
   ta.value = '';
   ta.style.height = 'auto';
 };
