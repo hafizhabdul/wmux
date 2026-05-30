@@ -97,8 +97,22 @@ export function BrowserPane() {
     let url = inputUrl.trim();
     if (!url) return;
     if (!/^https?:\/\//i.test(url)) {
-      if (/^[\w.-]+(:\d+)?(\/|$)/.test(url)) url = `http://${url}`;
-      else url = `https://${url}`;
+      // Default scheme: http:// only for local dev targets (localhost / loopback
+      // / private IPs / anything with an explicit port). Public domains get
+      // https:// — many only serve https and http:// would just time out.
+      const host = url.split(/[/?#]/)[0] ?? url;
+      const hostNoPort = host.split(":")[0] ?? host;
+      const hasPort = /:\d+/.test(host);
+      const isLocal =
+        hostNoPort === "localhost" ||
+        hostNoPort === "0.0.0.0" ||
+        hostNoPort === "::1" ||
+        hostNoPort.endsWith(".local") ||
+        /^127\./.test(hostNoPort) ||
+        /^10\./.test(hostNoPort) ||
+        /^192\.168\./.test(hostNoPort) ||
+        /^172\.(1[6-9]|2\d|3[01])\./.test(hostNoPort);
+      url = isLocal || hasPort ? `http://${url}` : `https://${url}`;
     }
     navigate(url);
   };
