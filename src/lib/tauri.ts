@@ -426,3 +426,40 @@ export async function gitFetch(cwd: string): Promise<string> {
 export async function gitGenerateCommitMessage(cwd: string): Promise<string> {
   return invoke<string>("git_generate_commit_message", { cwd });
 }
+
+// ---- Native browser webview ----
+
+export interface BrowserBounds {
+  x: number;
+  y: number;
+  width: number;
+  height: number;
+}
+
+export async function browserOpen(url: string, b: BrowserBounds): Promise<void> {
+  return invoke<void>("browser_open", { url, ...b });
+}
+export async function browserNavigate(url: string): Promise<void> {
+  return invoke<void>("browser_navigate", { url });
+}
+export async function browserSetBounds(b: BrowserBounds): Promise<void> {
+  return invoke<void>("browser_set_bounds", { ...b });
+}
+export async function browserShow(): Promise<void> {
+  return invoke<void>("browser_show");
+}
+export async function browserHide(): Promise<void> {
+  return invoke<void>("browser_hide");
+}
+export async function browserClose(): Promise<void> {
+  return invoke<void>("browser_close");
+}
+export async function browserBack(): Promise<void> {
+  return invoke<void>("browser_back");
+}
+export async function browserForward(): Promise<void> {
+  return invoke<void>("browser_forward");
+}
+export async function browserReload(): Promise<void> {
+  return invoke<void>("browser_reload");
+}

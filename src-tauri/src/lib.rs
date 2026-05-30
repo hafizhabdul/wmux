@@ -1,4 +1,5 @@
 pub mod agent;
+pub mod browser;
 pub mod commands;
 pub mod cost;
 pub mod git;
@@ -24,6 +25,7 @@ pub struct AppState {
     pub agent_stops: Arc<DashMap<String, Arc<AtomicBool>>>,
     pub mention_watcher: Arc<MentionWatcher>,
     pub remote: Arc<remote::RemoteState>,
+    pub browser_open: Arc<AtomicBool>,
 }
 
 #[cfg_attr(mobile, tauri::mobile_entry_point)]
@@ -101,6 +103,15 @@ pub fn run() {
             git::git_pull,
             git::git_fetch,
             git::git_generate_commit_message,
+            browser::browser_open,
+            browser::browser_navigate,
+            browser::browser_set_bounds,
+            browser::browser_show,
+            browser::browser_hide,
+            browser::browser_close,
+            browser::browser_back,
+            browser::browser_forward,
+            browser::browser_reload,
             agent::start_agent_detection,
             agent::stop_agent_detection,
             persistence::load_state,
