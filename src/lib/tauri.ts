@@ -367,3 +367,62 @@ export function sshShellInfo(opts: SshConnectionOpts): ShellInfo {
     builtIn: false,
   };
 }
+
+// ---- Source Control (git) ----
+
+export interface GitFile {
+  path: string;
+  origPath: string | null;
+  /** Index (staged) status: ".", "M", "A", "D", "R", "C", "?". */
+  x: string;
+  /** Worktree (unstaged) status: ".", "M", "D", "?". */
+  y: string;
+}
+
+export interface GitStatusFull {
+  repoRoot: string;
+  branch: string;
+  ahead: number;
+  behind: number;
+  files: GitFile[];
+}
+
+export async function gitStatusFull(cwd: string): Promise<GitStatusFull | null> {
+  return invoke<GitStatusFull | null>("git_status_full", { cwd });
+}
+
+export async function gitStage(cwd: string, paths: string[]): Promise<void> {
+  return invoke<void>("git_stage", { cwd, paths });
+}
+
+export async function gitUnstage(cwd: string, paths: string[]): Promise<void> {
+  return invoke<void>("git_unstage", { cwd, paths });
+}
+
+export async function gitStageAll(cwd: string): Promise<void> {
+  return invoke<void>("git_stage_all", { cwd });
+}
+
+export async function gitUnstageAll(cwd: string): Promise<void> {
+  return invoke<void>("git_unstage_all", { cwd });
+}
+
+export async function gitCommit(cwd: string, message: string): Promise<void> {
+  return invoke<void>("git_commit", { cwd, message });
+}
+
+export async function gitPush(cwd: string): Promise<string> {
+  return invoke<string>("git_push", { cwd });
+}
+
+export async function gitPull(cwd: string): Promise<string> {
+  return invoke<string>("git_pull", { cwd });
+}
+
+export async function gitFetch(cwd: string): Promise<string> {
+  return invoke<string>("git_fetch", { cwd });
+}
+
+export async function gitGenerateCommitMessage(cwd: string): Promise<string> {
+  return invoke<string>("git_generate_commit_message", { cwd });
+}
