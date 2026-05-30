@@ -9,6 +9,7 @@ import {
   type RateLimitWindow,
 } from "@/lib/tauri";
 import { cn } from "@/lib/utils";
+import { useOverlay } from "@/hooks/useOverlay";
 
 function formatTokens(n: number): string {
   if (n >= 1_000_000) return `${(n / 1_000_000).toFixed(2)}M`;
@@ -206,6 +207,7 @@ export function CostDetailModal({
   open: boolean;
   onClose: () => void;
 }) {
+  useOverlay(open);
   const [tab, setTab] = useState<"today" | "all" | "sessions">("today");
 
   const { data: today } = useQuery({

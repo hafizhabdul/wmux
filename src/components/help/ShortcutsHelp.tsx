@@ -1,5 +1,6 @@
 import { useEffect } from "react";
 import { X, Keyboard } from "lucide-react";
+import { useOverlay } from "@/hooks/useOverlay";
 
 interface ShortcutsHelpProps {
   open: boolean;
@@ -80,6 +81,7 @@ const GROUPS: Group[] = [
 ];
 
 export function ShortcutsHelp({ open, onClose }: ShortcutsHelpProps) {
+  useOverlay(open);
   useEffect(() => {
     if (!open) return;
     const onKey = (e: KeyboardEvent) => {

@@ -9,6 +9,7 @@ import {
   type SshConfigEntry,
 } from "@/lib/tauri";
 import { useTerminalStore } from "@/stores/terminalStore";
+import { useOverlay } from "@/hooks/useOverlay";
 
 interface SshConnectDialogProps {
   open: boolean;
@@ -16,6 +17,7 @@ interface SshConnectDialogProps {
 }
 
 export function SshConnectDialog({ open, onClose }: SshConnectDialogProps) {
+  useOverlay(open);
   const addTab = useTerminalStore((s) => s.addTab);
   const [host, setHost] = useState("");
   const [user, setUser] = useState("");

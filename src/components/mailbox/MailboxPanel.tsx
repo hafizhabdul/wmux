@@ -18,6 +18,7 @@ import {
   mailboxSend,
 } from "@/lib/tauri";
 import { cn } from "@/lib/utils";
+import { useOverlay } from "@/hooks/useOverlay";
 
 interface MailboxPanelProps {
   open: boolean;
@@ -25,6 +26,7 @@ interface MailboxPanelProps {
 }
 
 export function MailboxPanel({ open, onClose }: MailboxPanelProps) {
+  useOverlay(open);
   const qc = useQueryClient();
   const [selectedChannel, setSelectedChannel] = useState<string | null>(null);
   const [newChannel, setNewChannel] = useState("");

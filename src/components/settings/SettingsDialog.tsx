@@ -19,6 +19,7 @@ import { open as openDialog } from "@tauri-apps/plugin-dialog";
 import { cn } from "@/lib/utils";
 import { useSettingsStore } from "@/stores/settingsStore";
 import { THEMES } from "@/lib/themes";
+import { useOverlay } from "@/hooks/useOverlay";
 
 interface SettingsDialogProps {
   open: boolean;
@@ -28,6 +29,7 @@ interface SettingsDialogProps {
 type Section = "appearance" | "behavior" | "mailbox" | "remote" | "advanced";
 
 export function SettingsDialog({ open, onClose }: SettingsDialogProps) {
+  useOverlay(open);
   const [section, setSection] = useState<Section>("appearance");
   const [draft, setDraft] = useState<Settings | null>(null);
   const [dirty, setDirty] = useState(false);

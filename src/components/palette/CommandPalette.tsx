@@ -23,10 +23,13 @@ import { useQuery } from "@tanstack/react-query";
 import { listShells, openDataDir } from "@/lib/tauri";
 import { FALLBACK_CWD } from "@/lib/defaults";
 import { openPath } from "@tauri-apps/plugin-opener";
+import { useOverlay } from "@/hooks/useOverlay";
 
 export function CommandPalette() {
   const [open, setOpen] = useState(false);
   const [search, setSearch] = useState("");
+
+  useOverlay(open);
 
   const tabs = useTerminalStore((s) => s.tabs);
   const activeUiId = useTerminalStore((s) => s.activeUiId);
