@@ -1,6 +1,9 @@
 import { useEffect, useMemo, useState } from "react";
 import { Group, Panel, Separator } from "react-resizable-panels";
 import { Sidebar } from "@/components/sidebar/Sidebar";
+import { ActivityBar } from "@/components/sidebar/ActivityBar";
+import { SourceControlPanel } from "@/components/scm/SourceControlPanel";
+import { useActivityBarStore } from "@/stores/activityBarStore";
 import { PaneTree } from "@/components/terminal/PaneTree";
 import { disposeTerminal } from "@/components/terminal/Terminal";
 import { collectLeafUiIds } from "@/lib/paneTree";
@@ -50,6 +53,7 @@ export default function App() {
   const [settingsOpen, setSettingsOpen] = useState(false);
   const [sshOpen, setSshOpen] = useState(false);
   const [helpOpen, setHelpOpen] = useState(false);
+  const activeView = useActivityBarStore((s) => s.activeView);
 
   // Push tab/agent-state snapshots to the backend remote server (phone view).
   useRemoteSync();
@@ -493,7 +497,8 @@ export default function App() {
         open={helpOpen}
         onClose={() => setHelpOpen(false)}
       />
-      <Sidebar />
+      <ActivityBar />
+      {activeView === "tabs" ? <Sidebar /> : <SourceControlPanel />}
       <div className="flex-1 overflow-hidden">
         {/* Group is ALWAYS mounted; only the browser Panel/Separator toggle.
             Keeping the terminal Panel as a stable first child means its
