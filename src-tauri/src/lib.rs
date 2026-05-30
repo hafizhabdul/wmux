@@ -1,6 +1,7 @@
 pub mod agent;
 pub mod commands;
 pub mod cost;
+pub mod git;
 pub mod mailbox;
 pub mod mention;
 pub mod metadata;
