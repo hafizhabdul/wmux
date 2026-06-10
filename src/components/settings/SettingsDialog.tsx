@@ -291,7 +291,7 @@ export function SettingsDialog({ open, onClose }: SettingsDialogProps) {
                 </Field>
                 <Field
                   label="Plan-usage alert (%)"
-                  hint="Pop an OS notification when your Claude 5-hour or weekly usage crosses this percentage. Set 0 to turn off. Shown in the Plan usage widget below the cost tracker."
+                  hint="Pop an OS notification when Claude or Codex plan usage crosses this percentage. Set 0 to turn off. Shown in the Plan usage widget below the cost tracker."
                 >
                   <input
                     type="number"

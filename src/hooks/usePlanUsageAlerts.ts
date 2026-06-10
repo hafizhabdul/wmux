@@ -25,11 +25,14 @@ function pickWindows(
   const wk = rl["weekly"] ?? rl["seven_day"] ?? rl["week"] ?? null;
   if (wk?.used_percentage != null)
     out.push({ key: "wk", label: "weekly", win: wk });
+  const codex = rl["codex"] ?? rl["primary"] ?? null;
+  if (out.length === 0 && codex?.used_percentage != null)
+    out.push({ key: "codex", label: "plan", win: codex });
   return out;
 }
 
 /**
- * Fires a desktop notification once when Claude plan usage (5h / weekly) crosses
+ * Fires a desktop notification once when agent plan usage crosses
  * the configured threshold, so you don't blow past your limit unawares. Fires
  * once per window instance (keyed by `resets_at`) — re-arms automatically when
  * the window resets.
@@ -67,9 +70,10 @@ export function usePlanUsageAlerts() {
         const resetsAt = w.win.resets_at ?? 0;
         if (pct >= threshold && notified.current[w.key] !== resetsAt) {
           notified.current[w.key] = resetsAt; // fire once per window instance
+          const provider = data?.provider ?? "Agent";
           try {
             sendNotification({
-              title: `Claude ${w.label} usage at ${Math.round(pct)}%`,
+              title: `${provider} ${w.label} usage at ${Math.round(pct)}%`,
               body: `You've used ${Math.round(pct)}% of your ${w.label} quota — ease off before you hit the cap.`,
             });
           } catch (e) {

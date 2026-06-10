@@ -44,6 +44,14 @@ fn claude_projects_root() -> Option<PathBuf> {
     Some(PathBuf::from(home).join(".claude").join("projects"))
 }
 
+fn codex_sessions_root() -> Option<PathBuf> {
+    if let Ok(home) = std::env::var("CODEX_HOME") {
+        return Some(PathBuf::from(home).join("sessions"));
+    }
+    let home = std::env::var("USERPROFILE").ok()?;
+    Some(PathBuf::from(home).join(".codex").join("sessions"))
+}
+
 fn latest_jsonl(project_dir: &PathBuf) -> Option<(PathBuf, SystemTime)> {
     std::fs::read_dir(project_dir)
         .ok()?
@@ -63,6 +71,11 @@ fn latest_jsonl(project_dir: &PathBuf) -> Option<(PathBuf, SystemTime)> {
 
 fn session_id_from_path(p: &PathBuf) -> Option<String> {
     p.file_stem().and_then(|s| s.to_str()).map(String::from)
+}
+
+fn codex_session_id_from_path(p: &PathBuf) -> Option<String> {
+    let stem = p.file_stem()?.to_str()?;
+    stem.rsplit('-').next().map(String::from)
 }
 
 /// Read the last non-empty line of a file efficiently by seeking from the end.
@@ -88,6 +101,54 @@ fn read_last_line(path: &PathBuf) -> Option<String> {
 fn event_type(line: &str) -> Option<String> {
     let v: serde_json::Value = serde_json::from_str(line).ok()?;
     v.get("type")?.as_str().map(String::from)
+}
+
+fn codex_session_cwd(path: &PathBuf) -> Option<String> {
+    let content = std::fs::read_to_string(path).ok()?;
+    for line in content.lines().take(20) {
+        if !line.contains("\"session_meta\"") {
+            continue;
+        }
+        let v: serde_json::Value = serde_json::from_str(line).ok()?;
+        return v.get("payload")?.get("cwd")?.as_str().map(String::from);
+    }
+    None
+}
+
+fn collect_jsonl_recursive(root: &PathBuf) -> Vec<PathBuf> {
+    let mut out = Vec::new();
+    let Ok(entries) = std::fs::read_dir(root) else { return out };
+    for entry in entries.filter_map(|e| e.ok()) {
+        let path = entry.path();
+        if path.is_dir() {
+            out.extend(collect_jsonl_recursive(&path));
+        } else if path.extension().and_then(|x| x.to_str()) == Some("jsonl") {
+            out.push(path);
+        }
+    }
+    out
+}
+
+fn latest_codex_for_cwd(cwd: &str) -> Option<(PathBuf, SystemTime)> {
+    let root = codex_sessions_root()?;
+    let cwd_norm = normalize_path_for_match(cwd);
+    collect_jsonl_recursive(&root)
+        .into_iter()
+        .filter_map(|path| {
+            let session_cwd = codex_session_cwd(&path)?;
+            if normalize_path_for_match(&session_cwd) != cwd_norm {
+                return None;
+            }
+            let mt = std::fs::metadata(&path).ok()?.modified().ok()?;
+            Some((path, mt))
+        })
+        .max_by_key(|(_, mt)| *mt)
+}
+
+fn normalize_path_for_match(path: &str) -> String {
+    path.trim_end_matches(['\\', '/'])
+        .replace('/', "\\")
+        .to_ascii_lowercase()
 }
 
 /// Derive agent state from latest JSONL event + age.
@@ -129,6 +190,93 @@ fn derive_state(last_event_type: Option<&str>, age: Duration) -> AgentState {
     }
 }
 
+fn derive_codex_state(last_line: Option<&str>, age: Duration) -> AgentState {
+    let Some(line) = last_line else {
+        return AgentState::Idle;
+    };
+    if age > Duration::from_secs(60) {
+        return AgentState::Idle;
+    }
+    let Ok(v) = serde_json::from_str::<serde_json::Value>(line) else {
+        return AgentState::Idle;
+    };
+    let top_type = v.get("type").and_then(|x| x.as_str()).unwrap_or("");
+    match top_type {
+        "turn_context" | "session_meta" => AgentState::Working,
+        "response_item" => {
+            let payload_type = v
+                .get("payload")
+                .and_then(|p| p.get("type"))
+                .and_then(|x| x.as_str())
+                .unwrap_or("");
+            match payload_type {
+                "function_call" | "function_call_output" => AgentState::Working,
+                "message" => {
+                    let role = v
+                        .get("payload")
+                        .and_then(|p| p.get("role"))
+                        .and_then(|x| x.as_str())
+                        .unwrap_or("");
+                    if role == "user" || age < Duration::from_secs(4) {
+                        AgentState::Working
+                    } else {
+                        AgentState::Done
+                    }
+                }
+                _ => {
+                    if age < Duration::from_secs(8) {
+                        AgentState::Working
+                    } else {
+                        AgentState::Done
+                    }
+                }
+            }
+        }
+        "event_msg" => {
+            let payload_type = v
+                .get("payload")
+                .and_then(|p| p.get("type"))
+                .and_then(|x| x.as_str())
+                .unwrap_or("");
+            match payload_type {
+                "task_started" => AgentState::Working,
+                "token_count" => {
+                    if age < Duration::from_secs(4) {
+                        AgentState::Working
+                    } else {
+                        AgentState::Done
+                    }
+                }
+                "turn_aborted" => AgentState::NeedsInput,
+                _ => {
+                    if age < Duration::from_secs(8) {
+                        AgentState::Working
+                    } else {
+                        AgentState::Done
+                    }
+                }
+            }
+        }
+        _ => {
+            if age < Duration::from_secs(8) {
+                AgentState::Working
+            } else {
+                AgentState::Done
+            }
+        }
+    }
+}
+
+struct LatestAgentSnapshot {
+    path: PathBuf,
+    mtime: SystemTime,
+    session_id: Option<String>,
+    state: AgentState,
+    source_dir: Option<String>,
+    source: &'static str,
+    age: Duration,
+}
+
 /// Spawn background detection loop for one tab. Returns immediately.
 /// The detection loop terminates when the `stop` flag goes true.
 pub fn spawn_detection_loop(
@@ -141,8 +289,8 @@ pub fn spawn_detection_loop(
         let projects_root = match claude_projects_root() {
             Some(p) => p,
             None => {
-                warn!("no USERPROFILE env, agent detection disabled");
-                return;
+                warn!("no USERPROFILE env, Claude detection disabled");
+                PathBuf::new()
             }
         };
 
@@ -170,23 +318,59 @@ pub fn spawn_detection_loop(
                 break;
             }
 
-            if !project_dir.exists() {
-                // Stay idle; user might launch Claude Code later
-                continue;
-            }
-            let Some((jsonl_path, mtime)) = latest_jsonl(&project_dir) else {
+            let claude_latest = if project_dir.exists() {
+                latest_jsonl(&project_dir).map(|(path, mtime)| {
+                    let age = SystemTime::now()
+                        .duration_since(mtime)
+                        .unwrap_or(Duration::ZERO);
+                    let last_line = read_last_line(&path);
+                    let last_type = last_line.as_deref().and_then(event_type);
+                    LatestAgentSnapshot {
+                        session_id: session_id_from_path(&path),
+                        path,
+                        mtime,
+                        state: derive_state(last_type.as_deref(), age),
+                        source_dir: project_dir.to_str().map(String::from),
+                        source: "Claude",
+                        age,
+                    }
+                })
+            } else {
+                None
+            };
+            let codex_latest = latest_codex_for_cwd(&cwd).map(|(path, mtime)| {
+                let age = SystemTime::now()
+                    .duration_since(mtime)
+                    .unwrap_or(Duration::ZERO);
+                let last_line = read_last_line(&path);
+                LatestAgentSnapshot {
+                    session_id: codex_session_id_from_path(&path),
+                    source_dir: path.parent().and_then(|p| p.to_str()).map(String::from),
+                    path,
+                    mtime,
+                    state: derive_codex_state(last_line.as_deref(), age),
+                    source: "Codex",
+                    age,
+                }
+            });
+
+            let Some(snapshot) = (match (claude_latest, codex_latest) {
+                    (Some(claude), Some(codex)) => {
+                        if codex.mtime >= claude.mtime {
+                            Some(codex)
+                        } else {
+                            Some(claude)
+                        }
+                    }
+                    (Some(claude), None) => Some(claude),
+                    (None, Some(codex)) => Some(codex),
+                    (None, None) => None,
+                })
+            else {
                 continue;
             };
-            let session_id = session_id_from_path(&jsonl_path);
-            let age = SystemTime::now()
-                .duration_since(mtime)
-                .unwrap_or(Duration::ZERO);
-
-            // Read last event to make smarter state decision
-            let last_line = read_last_line(&jsonl_path);
-            let last_type = last_line.as_deref().and_then(event_type);
-
-            let new_state = derive_state(last_type.as_deref(), age);
+            let session_id = snapshot.session_id;
+            let new_state = snapshot.state;
 
             let session_changed = session_id != current_session;
             if new_state != current_state || session_changed {
@@ -194,15 +378,16 @@ pub fn spawn_detection_loop(
                 current_session = session_id.clone();
                 debug!(
                     tab_id = %tab_id,
+                    source = %snapshot.source,
                     ?new_state,
-                    last_type = ?last_type,
-                    age_ms = age.as_millis() as u64,
+                    path = %snapshot.path.display(),
+                    age_ms = snapshot.age.as_millis() as u64,
                     "agent state"
                 );
                 let _ = on_event.send(AgentEvent {
                     tab_id: tab_id.clone(),
                     state: new_state,
-                    project_dir: project_dir.to_str().map(String::from),
+                    project_dir: snapshot.source_dir,
                     session_id,
                 });
             }
@@ -233,4 +418,3 @@ pub fn stop_agent_detection(tab_id: String, state: tauri::State<'_, crate::AppSt
         stop.store(true, std::sync::atomic::Ordering::Relaxed);
     }
 }
-

@@ -257,9 +257,9 @@ export function CommandPalette() {
               }
             />
             <PaletteItem
-              value="show cost claude usage today"
+              value="show cost agent usage today"
               icon={<DollarSign className="size-3.5" />}
-              label="Show Claude usage / cost"
+              label="Show agent usage / cost"
               onSelect={() =>
                 runAndClose(() => {
                   window.dispatchEvent(new CustomEvent("wmux:open-cost"));

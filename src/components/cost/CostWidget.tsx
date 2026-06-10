@@ -55,7 +55,7 @@ export function CostWidgetCompact({ onClick }: { onClick: () => void }) {
       type="button"
       onClick={onClick}
       className="flex w-full items-center gap-1.5 px-3 py-1.5 font-mono text-[10px] text-muted-foreground transition-colors hover:bg-accent/30 hover:text-foreground"
-      title="Today's Claude Code usage. Click for details."
+      title="Today's Claude Code and Codex CLI usage. Click for details."
     >
       <DollarSign className="size-3 text-agent-done/80" />
       <span className="text-foreground">{formatUsd(data.estimatedUsd)}</span>
@@ -114,12 +114,31 @@ function UsageBar({
   );
 }
 
-/** Pull the 5h + weekly windows out of the loosely-typed rateLimits object. */
-function pickWindows(rl: Record<string, RateLimitWindow | null> | null | undefined) {
-  if (!rl) return { fiveHour: null as RateLimitWindow | null, weekly: null as RateLimitWindow | null };
+interface UsageWindow {
+  key: string;
+  label: string;
+  win: RateLimitWindow;
+}
+
+/** Pull known plan windows out of loosely-typed Claude/Codex usage objects. */
+function pickWindows(
+  rl: Record<string, RateLimitWindow | null> | null | undefined,
+): UsageWindow[] {
+  if (!rl) return [];
+  const out: UsageWindow[] = [];
   const fiveHour = rl["five_hour"] ?? null;
+  if (fiveHour?.used_percentage != null) {
+    out.push({ key: "5h", label: "5h", win: fiveHour });
+  }
   const weekly = rl["weekly"] ?? rl["seven_day"] ?? rl["week"] ?? null;
-  return { fiveHour, weekly };
+  if (weekly?.used_percentage != null) {
+    out.push({ key: "wk", label: "wk", win: weekly });
+  }
+  const codex = rl["codex"] ?? rl["primary"] ?? null;
+  if (out.length === 0 && codex?.used_percentage != null) {
+    out.push({ key: "codex", label: "plan", win: codex });
+  }
+  return out;
 }
 
 /** Compact plan-usage widget for the sidebar footer (below cost). */
@@ -130,18 +149,18 @@ export function PlanUsageCompact() {
     refetchInterval: 30_000,
     staleTime: 25_000,
   });
-  const { fiveHour, weekly } = pickWindows(data?.rateLimits);
-  if (!fiveHour || fiveHour.used_percentage == null) return null;
+  const windows = pickWindows(data?.rateLimits);
+  if (windows.length === 0) return null;
+  const provider = data?.provider ?? "Agent";
   return (
     <div className="flex flex-col gap-1 px-3 py-1.5 font-mono text-[10px]">
       <div className="flex items-center gap-1 text-muted-foreground/40">
         <Gauge className="size-2.5" />
-        <span className="uppercase tracking-wider">Plan usage</span>
+        <span className="uppercase tracking-wider">{provider} plan</span>
       </div>
-      <UsageBar label="5h" win={fiveHour} />
-      {weekly && weekly.used_percentage != null && (
-        <UsageBar label="wk" win={weekly} />
-      )}
+      {windows.map((w) => (
+        <UsageBar key={w.key} label={w.label} win={w.win} />
+      ))}
     </div>
   );
 }
@@ -153,16 +172,16 @@ function PlanLimitsCard() {
     queryFn: getClaudeUsage,
     refetchInterval: 15_000,
   });
-  const { fiveHour, weekly } = pickWindows(data?.rateLimits);
+  const windows = pickWindows(data?.rateLimits);
 
-  if (!fiveHour || fiveHour.used_percentage == null) {
+  if (windows.length === 0) {
     return (
       <div className="rounded-lg border border-border bg-card/50 p-4 font-mono text-[11px] text-muted-foreground">
         <div className="mb-1 flex items-center gap-1.5 text-foreground">
           <Gauge className="size-3.5" /> Plan limits
         </div>
-        No plan-usage data yet — run a Claude Code session in any tab and the
-        5-hour / weekly limits will appear here (read from its status line).
+        No plan-usage data yet — run a Claude Code or Codex CLI session in any
+        tab and its plan limits will appear here.
       </div>
     );
   }
@@ -179,6 +198,12 @@ function PlanLimitsCard() {
         : ageMin >= 60
           ? `updated ${Math.floor(ageMin / 60)}h ago`
           : `updated ${ageMin}m ago`;
+  const sourceLabel =
+    data?.provider === "Codex"
+      ? "from Codex CLI session logs"
+      : data?.provider === "Claude"
+        ? "from Claude Code status line"
+        : "from agent session logs";
 
   return (
     <div className="rounded-lg border border-border bg-card/50 p-4">
@@ -186,14 +211,13 @@ function PlanLimitsCard() {
         <Gauge className="size-3" /> Plan limits
       </div>
       <div className="flex flex-col gap-2 font-mono text-xs">
-        <UsageBar label="5h" win={fiveHour} />
-        {weekly && weekly.used_percentage != null && (
-          <UsageBar label="wk" win={weekly} />
-        )}
+        {windows.map((w) => (
+          <UsageBar key={w.key} label={w.label} win={w.win} />
+        ))}
       </div>
       <div className="mt-2 font-mono text-[10px] text-muted-foreground/50">
         {ageText}
-        {ageText && " · "}from Claude Code status line
+        {ageText && " · "}{sourceLabel}
       </div>
     </div>
   );
@@ -240,10 +264,10 @@ export function CostDetailModal({
         <header className="flex items-center gap-2 border-b border-border px-3 py-2">
           <TrendingUp className="size-4 text-primary" />
           <span className="font-mono text-sm font-semibold">
-            Claude Code Cost
+            Agent Usage
           </span>
           <span className="font-mono text-[10px] text-muted-foreground">
-            Sonnet 4.6 pricing baseline
+            Claude cost estimate, Claude/Codex tokens
           </span>
           <button
             type="button"
@@ -307,7 +331,7 @@ export function CostDetailModal({
                     >
                       <div className="flex-1 min-w-0">
                         <div className="truncate text-foreground">
-                          {s.project}
+                          {s.provider} / {s.project}
                         </div>
                         <div className="text-[10px] text-muted-foreground/60">
                           {s.sessionId.slice(0, 8)} ·{" "}
@@ -322,9 +346,18 @@ export function CostDetailModal({
                         </div>
                       </div>
                       <div className="text-right">
-                        <div className="text-foreground">
-                          {formatUsd(s.usage.estimatedUsd)}
-                        </div>
+                        {s.provider === "Codex" ? (
+                          <div
+                            className="text-muted-foreground/50"
+                            title="Codex plan usage is token-based, not billed per token"
+                          >
+                            —
+                          </div>
+                        ) : (
+                          <div className="text-foreground">
+                            {formatUsd(s.usage.estimatedUsd)}
+                          </div>
+                        )}
                         <div className="text-[10px] text-muted-foreground/60">
                           {formatTokens(totalTok)} tokens
                         </div>

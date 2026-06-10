@@ -9,7 +9,6 @@ import {
   browserSetBounds,
   browserShow,
   browserHide,
-  browserClose,
   browserBack,
   browserForward,
   browserReload,
@@ -81,14 +80,10 @@ export function BrowserPane() {
     else browserHide().catch(() => {});
   }, [visible, overlayCount]);
 
-  // Destroy the native webview when the pane is fully closed.
-  useEffect(() => {
-    if (visible) return;
-    if (openedRef.current) {
-      browserClose().catch(() => {});
-      openedRef.current = false;
-    }
-  }, [visible]);
+  // NOTE: destroying the native webview on close is handled in App.tsx via a
+  // browserStore subscription (visible:true->false), not here. Tying it to this
+  // component's unmount is unreliable: closing the pane removes <BrowserPane>
+  // from the tree, and React runs effect *cleanups* but not bodies on unmount.
 
   if (!visible) return null;
 

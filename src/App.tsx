@@ -20,6 +20,7 @@ import {
   getHomeDir,
   loadState,
   saveState,
+  browserClose,
   type AppPersistedState,
 } from "@/lib/tauri";
 import { useTerminalStore, type Tab, type TabGroup, type Workspace } from "@/stores/terminalStore";
@@ -72,6 +73,16 @@ export default function App() {
         if (!cur.has(id)) disposeTerminal(id);
       }
       prev = cur;
+    });
+  }, []);
+
+  // Destroy the native browser webview when the pane closes. Driven from the
+  // store (not BrowserPane's unmount) so it fires exactly once on a real
+  // visible:true->false transition — immune to React StrictMode's synthetic
+  // mount/unmount cycle, which would otherwise churn open/close/open.
+  useEffect(() => {
+    return useBrowserStore.subscribe((state, prevState) => {
+      if (prevState.visible && !state.visible) browserClose().catch(() => {});
     });
   }, []);
 

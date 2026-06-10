@@ -221,6 +221,7 @@ export interface CostSummary {
 }
 
 export interface SessionCost {
+  provider: string;
   project: string;
   sessionId: string;
   lastModifiedMs: number;
@@ -239,7 +240,7 @@ export async function getCostSessions(limit = 20): Promise<SessionCost[]> {
   return invoke<SessionCost[]>("get_cost_sessions", { limit });
 }
 
-// ---- Claude plan usage (5h session + weekly limits, from status line dump) ----
+// ---- Agent plan usage (Claude status-line dump or Codex session logs) ----
 
 export interface RateLimitWindow {
   used_percentage?: number;
@@ -247,6 +248,8 @@ export interface RateLimitWindow {
 }
 
 export interface ClaudeUsage {
+  provider?: "Claude" | "Codex" | string;
+  planType?: string;
   updatedAt: number; // unix seconds — when the status line last wrote this
   model?: string;
   costUsd?: number;

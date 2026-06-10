@@ -99,6 +99,21 @@ export function SourceControlPanel() {
     }
   };
 
+  const onSync = async () => {
+    if (!cwd) return;
+    setError(null);
+    setBusy(true);
+    try {
+      await gitPull(cwd);
+      await gitPush(cwd);
+      await invalidate();
+    } catch (e) {
+      setError(String(e));
+    } finally {
+      setBusy(false);
+    }
+  };
+
   const onCommit = async () => {
     if (!cwd || !message.trim()) return;
     setError(null);
@@ -192,6 +207,30 @@ export function SourceControlPanel() {
         <ToolbarBtn title="Refresh" onClick={() => invalidate()} disabled={busy}>
           <RefreshCw className={cn("size-3.5", isFetching && "animate-spin")} />
         </ToolbarBtn>
+      </div>
+
+      {/* Sync Changes (pull then push) */}
+      <div className="border-b border-border px-2 py-1.5">
+        <button
+          type="button"
+          onClick={onSync}
+          disabled={busy}
+          title="Sync Changes (pull then push)"
+          className="flex w-full items-center justify-center gap-2 rounded bg-primary/90 px-2 py-1.5 font-mono text-xs text-primary-foreground transition-colors hover:bg-primary disabled:opacity-40"
+        >
+          <RefreshCw className={cn("size-3.5", busy && "animate-spin")} />
+          Sync Changes
+          {(status.behind > 0 || status.ahead > 0) && (
+            <span className="flex items-center gap-1.5 text-[11px]">
+              {status.behind > 0 && (
+                <span className="flex items-center"><ArrowDown className="size-3" />{status.behind}</span>
+              )}
+              {status.ahead > 0 && (
+                <span className="flex items-center"><ArrowUp className="size-3" />{status.ahead}</span>
+              )}
+            </span>
+          )}
+        </button>
       </div>
 
       {/* Commit message + actions */}
