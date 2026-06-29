@@ -319,7 +319,7 @@ export function Sidebar() {
         <PlanUsageCompact />
       </div>
       <footer className="border-t border-border px-2 py-1.5 font-mono text-[10px] text-muted-foreground/60">
-        wmux v0.1.0 · {workspaces.length} workspace
+        wmux v0.4.0 · {workspaces.length} workspace
         {workspaces.length === 1 ? "" : "s"}
       </footer>
     </aside>
