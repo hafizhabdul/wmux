@@ -3,6 +3,7 @@ import { Group, Panel, Separator } from "react-resizable-panels";
 import { Sidebar } from "@/components/sidebar/Sidebar";
 import { ActivityBar } from "@/components/sidebar/ActivityBar";
 import { SourceControlPanel } from "@/components/scm/SourceControlPanel";
+import { LoungePanel } from "@/components/lounge/LoungePanel";
 import { useActivityBarStore } from "@/stores/activityBarStore";
 import { PaneTree } from "@/components/terminal/PaneTree";
 import { disposeTerminal } from "@/components/terminal/Terminal";
@@ -517,7 +518,9 @@ export default function App() {
         onClose={() => setHelpOpen(false)}
       />
       <ActivityBar />
-      {activeView === "tabs" ? <Sidebar /> : <SourceControlPanel />}
+      {activeView === "tabs" && <Sidebar />}
+      {activeView === "scm" && <SourceControlPanel />}
+      {activeView === "lounge" && <LoungePanel />}
       <div className="flex-1 overflow-hidden">
         {/* Group is ALWAYS mounted; only the browser Panel/Separator toggle.
             Keeping the terminal Panel as a stable first child means its

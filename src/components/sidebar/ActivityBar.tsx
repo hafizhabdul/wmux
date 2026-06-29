@@ -1,10 +1,11 @@
-import { PanelLeft, GitBranch } from "lucide-react";
+import { PanelLeft, GitBranch, Coffee } from "lucide-react";
 import { useActivityBarStore, type ActivityView } from "@/stores/activityBarStore";
 import { cn } from "@/lib/utils";
 
 const ITEMS: { view: ActivityView; icon: typeof PanelLeft; label: string }[] = [
   { view: "tabs", icon: PanelLeft, label: "Tabs" },
   { view: "scm", icon: GitBranch, label: "Source Control" },
+  { view: "lounge", icon: Coffee, label: "Lounge" },
 ];
 
 export function ActivityBar() {

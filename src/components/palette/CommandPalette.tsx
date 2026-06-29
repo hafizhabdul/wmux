@@ -16,10 +16,12 @@ import {
   Server,
   Keyboard,
   Camera,
+  Coffee,
 } from "lucide-react";
 import { useTerminalStore } from "@/stores/terminalStore";
 import { useBrowserStore } from "@/stores/browserStore";
 import { useSettingsStore } from "@/stores/settingsStore";
+import { useActivityBarStore } from "@/stores/activityBarStore";
 import { useQuery } from "@tanstack/react-query";
 import { listShells, openDataDir } from "@/lib/tauri";
 import { FALLBACK_CWD } from "@/lib/defaults";
@@ -253,6 +255,16 @@ export function CommandPalette() {
               label="Open localhost:5173 (Vite default)"
               onSelect={() =>
                 runAndClose(() => openBrowser("http://localhost:5173"))
+              }
+            />
+            <PaletteItem
+              value="open lounge break relax social media youtube"
+              icon={<Coffee className="size-3.5" />}
+              label="Open Lounge (break)"
+              onSelect={() =>
+                runAndClose(() => {
+                  useActivityBarStore.getState().setView("lounge");
+                })
               }
             />
           </Command.Group>

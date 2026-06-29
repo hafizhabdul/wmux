@@ -1,6 +1,6 @@
 import { create } from "zustand";
 
-export type ActivityView = "tabs" | "scm";
+export type ActivityView = "tabs" | "scm" | "lounge";
 
 interface ActivityBarStore {
   activeView: ActivityView;
