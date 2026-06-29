@@ -1,6 +1,6 @@
 [package]
 name = "wmux"
-version = "0.2.0"
+version = "0.3.0"
 description = "Windows-native multi-pane terminal for AI agents"
 authors = ["Hafizh"]
 edition = "2021"
