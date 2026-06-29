@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
 import { Terminal as XTerm } from "@xterm/xterm";
 import { FitAddon } from "@xterm/addon-fit";
 import { WebLinksAddon } from "@xterm/addon-web-links";
@@ -11,6 +11,8 @@ import {
   ClipboardPaste,
   SquareDashedMousePointer,
   Eraser,
+  Camera,
+  Check,
   X as XIcon,
 } from "lucide-react";
 import {
@@ -28,6 +30,7 @@ import { useBrowserStore } from "@/stores/browserStore";
 import { useSettingsStore } from "@/stores/settingsStore";
 import { CwdDetector } from "@/lib/cwdDetection";
 import { getTheme } from "@/lib/themes";
+import { capturePaneToClipboard } from "@/lib/screenshot";
 import { openUrl } from "@tauri-apps/plugin-opener";
 
 const ENCODER = new TextEncoder();
@@ -113,6 +116,16 @@ export function Terminal({
     const lt = REGISTRY.get(uiId);
     return !!lt && !lt.disposed;
   });
+  const [flashed, setFlashed] = useState(false);
+
+  // Capture THIS pane → clipboard, then flash a ✓ for 1s on success.
+  const shoot = useCallback(() => {
+    capturePaneToClipboard(uiId).then((ok) => {
+      if (!ok) return;
+      setFlashed(true);
+      window.setTimeout(() => setFlashed(false), 1000);
+    });
+  }, [uiId]);
 
   const setAgentState = useTerminalStore((s) => s.setAgentState);
   const updateTabCwd = useTerminalStore((s) => s.updateTabCwd);
@@ -371,6 +384,14 @@ export function Terminal({
     });
   }, [active]);
 
+  // Global screenshot trigger (Ctrl+Shift+S / command palette) → active pane.
+  useEffect(() => {
+    if (!active) return;
+    const onShot = () => shoot();
+    window.addEventListener("wmux:screenshot-pane", onShot);
+    return () => window.removeEventListener("wmux:screenshot-pane", onShot);
+  }, [active, shoot]);
+
   // Visual ring around terminal based on agent state
   const ringClass = (() => {
     switch (agentState) {
@@ -417,7 +438,7 @@ export function Terminal({
       <ContextMenu.Trigger asChild>
         <div
           className={cn(
-            "relative h-full w-full overflow-hidden bg-background transition-shadow",
+            "group relative h-full w-full overflow-hidden bg-background transition-shadow",
             ringClass,
           )}
           onMouseDown={() => {
@@ -427,6 +448,28 @@ export function Terminal({
           }}
         >
           <div ref={containerRef} className="absolute inset-0 allow-select" />
+          <button
+            type="button"
+            data-screenshot-ignore
+            title="Screenshot pane → clipboard (Ctrl+Shift+S)"
+            aria-label="Screenshot pane"
+            onClick={(e) => {
+              e.stopPropagation();
+              useTerminalStore.getState().setActiveTab(uiId);
+              shoot();
+            }}
+            className={cn(
+              "absolute right-1.5 top-1.5 z-10 rounded p-1 text-muted-foreground/80 transition-opacity hover:bg-accent hover:text-accent-foreground",
+              "opacity-0 group-hover:opacity-100 focus:opacity-100",
+              active && "opacity-100",
+            )}
+          >
+            {flashed ? (
+              <Check className="size-3.5 text-agent-done" />
+            ) : (
+              <Camera className="size-3.5" />
+            )}
+          </button>
           {!ready && !error && (
             <div className="pointer-events-none absolute inset-0 flex items-center justify-center font-mono text-sm text-muted-foreground">
               Starting {shell.name}...
