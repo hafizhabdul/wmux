@@ -116,3 +116,8 @@ body {
 .xterm-cursor-layer .xterm-cursor {
   background-color: oklch(0.985 0 0) !important;
 }
+
+/* Hide the xterm scrollbar while taking a screenshot so report images stay clean. */
+.xterm-screenshotting .xterm-viewport::-webkit-scrollbar {
+  display: none;
+}

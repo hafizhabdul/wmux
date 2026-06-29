@@ -80,6 +80,12 @@ export function disposeTerminal(uiId: string) {
   } catch {}
 }
 
+/** Read a pane's live xterm/holder (for screenshot etc.). Undefined if absent/disposed. */
+export function getTerminal(uiId: string): LiveTerminal | undefined {
+  const lt = REGISTRY.get(uiId);
+  return lt && !lt.disposed ? lt : undefined;
+}
+
 interface TerminalProps {
   uiId: string;
   shell: ShellInfo;
