@@ -35,6 +35,10 @@ const GROUPS: Group[] = [
         keys: ["Ctrl", "Shift", "D"],
         action: "Split active pane → down (vertical)",
       },
+      {
+        keys: ["Ctrl", "Shift", "S"],
+        action: "Screenshot active pane → clipboard",
+      },
       { keys: ["Click pane"], action: "Activate clicked pane" },
       { keys: ["Right-click pane"], action: "Context menu: Copy / Paste / Split / Clear / Close" },
     ],

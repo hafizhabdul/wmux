@@ -370,6 +370,14 @@ export default function App() {
         return;
       }
 
+      // Ctrl+Shift+S — screenshot active pane → clipboard
+      if (e.ctrlKey && e.shiftKey && (e.key === "S" || e.key === "s")) {
+        e.preventDefault();
+        e.stopPropagation();
+        window.dispatchEvent(new CustomEvent("wmux:screenshot-pane"));
+        return;
+      }
+
       // Ctrl+, — open Settings
       if (e.ctrlKey && !e.shiftKey && e.key === ",") {
         e.preventDefault();

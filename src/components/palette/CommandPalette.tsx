@@ -15,6 +15,7 @@ import {
   DollarSign,
   Server,
   Keyboard,
+  Camera,
 } from "lucide-react";
 import { useTerminalStore } from "@/stores/terminalStore";
 import { useBrowserStore } from "@/stores/browserStore";
@@ -173,6 +174,21 @@ export function CommandPalette() {
                   }
                 />
               </>
+            )}
+            {activeUiId && (
+              <PaletteItem
+                value="screenshot active pane image clipboard png"
+                icon={<Camera className="size-3.5" />}
+                label="Screenshot pane → clipboard"
+                shortcut="Ctrl+Shift+S"
+                onSelect={() =>
+                  runAndClose(() => {
+                    window.dispatchEvent(
+                      new CustomEvent("wmux:screenshot-pane"),
+                    );
+                  })
+                }
+              />
             )}
             {tabs.length > 1 && (
               <>
