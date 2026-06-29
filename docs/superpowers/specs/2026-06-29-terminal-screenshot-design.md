@@ -59,7 +59,7 @@ Simpan file PNG; full scrollback; title bar (nama shell/cwd); override light-the
 
 ## Check
 
-Logika non-trivial = pembentukan target capture (resolusi warna tema + padding + filter). Sisakan satu check kecil: unit test murni untuk helper yang menghasilkan opsi capture (backgroundColor dari `getTheme`, predikat `filter` menolak node `data-screenshot-ignore`) — tanpa butuh DOM/clipboard nyata. Jalur clipboard & html-to-image diverifikasi manual (paste ke dokumen).
+Repo belum punya test runner (script `build` = `tsc && vite build`), dan ponytail bilang jangan tambah framework cuma buat 1 test. Logika murni di sini tipis (background dari `getTheme`, padding via Canvas 2D) → cukup di-cover oleh **typecheck** `bun run build` (TS strict). Jalur DOM/html-to-image/clipboard butuh DOM nyata → diverifikasi via **manual smoke test**: jalankan app, klik kamera / `Ctrl+Shift+S`, paste ke Word/Docs, cek gambar muncul dgn padding + bg tema.
 
 ## Release (TODO setelah fitur jadi)
 
