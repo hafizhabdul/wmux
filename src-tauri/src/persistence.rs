@@ -76,6 +76,14 @@ pub struct Settings {
     /// percentage. 0 disables. Default 80.
     #[serde(default = "default_usage_alert")]
     pub usage_alert_percent: u16,
+    /// Morning reminder for the Kerjaan view: one OS notification per day.
+    /// Defaults to ON — a plain #[serde(default)] would give `false` (bool's
+    /// Default) to every existing config.toml and ship the whole feature dead.
+    #[serde(default = "default_kerjaan_reminder_enabled")]
+    pub kerjaan_reminder_enabled: bool,
+    /// "HH:MM" 24h local time.
+    #[serde(default = "default_kerjaan_reminder_time")]
+    pub kerjaan_reminder_time: String,
 }
 
 fn default_usage_alert() -> u16 {
@@ -84,6 +92,14 @@ fn default_usage_alert() -> u16 {
 
 fn default_theme() -> String {
     "wmux-default".to_string()
+}
+
+fn default_kerjaan_reminder_enabled() -> bool {
+    true
+}
+
+fn default_kerjaan_reminder_time() -> String {
+    "09:00".to_string()
 }
 
 impl Default for Settings {
@@ -96,6 +112,8 @@ impl Default for Settings {
             theme_name: default_theme(),
             remote_enabled: false,
             usage_alert_percent: default_usage_alert(),
+            kerjaan_reminder_enabled: default_kerjaan_reminder_enabled(),
+            kerjaan_reminder_time: default_kerjaan_reminder_time(),
         }
     }
 }
@@ -146,7 +164,17 @@ pub fn load_settings() -> Settings {
     let Ok(content) = std::fs::read_to_string(&path) else {
         return Settings::default();
     };
-    toml::from_str(&content).unwrap_or_default()
+    match toml::from_str(&content) {
+        Ok(s) => s,
+        Err(e) => {
+            warn!(?e, "failed to parse config.toml, using defaults");
+            // Move the broken file aside first. Without this the next save
+            // writes those defaults straight over it and every hand-edited
+            // setting is gone for good over a single typo.
+            let _ = std::fs::rename(&path, dir.join("config.toml.bad"));
+            Settings::default()
+        }
+    }
 }
 
 #[tauri::command]

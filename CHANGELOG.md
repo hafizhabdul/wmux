@@ -7,6 +7,18 @@ versioning follows [SemVer](https://semver.org/spec/v2.0.0.html).
 ## [Unreleased]
 
 ### Added
+- **Kerjaan — office task list + scribble board** (`Ctrl+Shift+T`, or the ☑ button
+  under the divider in the activity bar). Left: your work tasks in auto-sorted
+  sections (Kelewat with an age badge → Hari ini → Terjadwal → Suatu hari → Kelar
+  hari ini), one quick-add line per section so the date comes from *where* you
+  type. Right: an Excalidraw board per project — click a task row and the board
+  follows its project. Tasks live in localStorage; boards are one file per project
+  in `%APPDATA%\wmux\boards\` (atomic write, 800 ms debounce). Deliberately
+  separate from terminal workspaces: this is office work, not coding sessions.
+  Excalidraw fonts ship locally, so the board works offline (CJK glyphs excepted).
+  Also: a *Salin laporan* button that copies a per-project markdown summary of
+  what you finished today / this week, and an optional morning reminder
+  ("N task hari ini, M nunggak") at a configurable time in Settings → Behavior.
 - **Plan usage widget** — shows your Claude subscription limits (5-hour session +
   weekly) right under the cost tracker, so you don't have to keep opening
   claude.ai/settings/usage. Reads `rate_limits` from Claude Code's status-line

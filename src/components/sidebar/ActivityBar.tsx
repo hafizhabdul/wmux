@@ -1,4 +1,4 @@
-import { PanelLeft, GitBranch, Coffee } from "lucide-react";
+import { PanelLeft, GitBranch, Coffee, ListTodo } from "lucide-react";
 import { useActivityBarStore, type ActivityView } from "@/stores/activityBarStore";
 import { cn } from "@/lib/utils";
 
@@ -11,6 +11,8 @@ const ITEMS: { view: ActivityView; icon: typeof PanelLeft; label: string }[] = [
 export function ActivityBar() {
   const activeView = useActivityBarStore((s) => s.activeView);
   const setView = useActivityBarStore((s) => s.setView);
+  const kerjaanOpen = useActivityBarStore((s) => s.kerjaanOpen);
+  const toggleKerjaan = useActivityBarStore((s) => s.toggleKerjaan);
 
   return (
     <nav className="flex h-full w-12 shrink-0 flex-col items-center gap-1 border-r border-border bg-card/60 py-2">
@@ -36,6 +38,25 @@ export function ActivityBar() {
           </button>
         );
       })}
+
+      {/* Kerjaan is a toggle, not a view — separated by a rule so it reads as a
+          different kind of control. Its active marker is an accent background,
+          deliberately NOT the left `bg-primary` bar above: that bar means "this
+          view owns the left panel", and a second one would lie about which
+          view is showing. `aria-pressed` carries the semantics. */}
+      <button
+        type="button"
+        onClick={toggleKerjaan}
+        title="Kerjaan"
+        aria-label="Kerjaan"
+        aria-pressed={kerjaanOpen}
+        className={cn(
+          "mt-2 flex size-10 items-center justify-center rounded border-t border-border text-muted-foreground transition-colors hover:text-foreground",
+          kerjaanOpen && "bg-accent text-foreground",
+        )}
+      >
+        <ListTodo className="size-5" />
+      </button>
     </nav>
   );
 }

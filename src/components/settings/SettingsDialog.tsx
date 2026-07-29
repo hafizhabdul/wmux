@@ -43,6 +43,10 @@ export function SettingsDialog({ open, onClose }: SettingsDialogProps) {
   const themeName = useSettingsStore((s) => s.themeName);
   const remoteEnabled = useSettingsStore((s) => s.remoteEnabled);
   const usageAlertPercent = useSettingsStore((s) => s.usageAlertPercent);
+  const kerjaanReminderEnabled = useSettingsStore(
+    (s) => s.kerjaanReminderEnabled,
+  );
+  const kerjaanReminderTime = useSettingsStore((s) => s.kerjaanReminderTime);
   const storeUpdate = useSettingsStore((s) => s.update);
 
   const [remoteInfo, setRemoteInfo] = useState<RemoteInfo | null>(null);
@@ -58,6 +62,8 @@ export function SettingsDialog({ open, onClose }: SettingsDialogProps) {
         themeName,
         remoteEnabled,
         usageAlertPercent,
+        kerjaanReminderEnabled,
+        kerjaanReminderTime,
       });
     }
   }, [
@@ -70,6 +76,8 @@ export function SettingsDialog({ open, onClose }: SettingsDialogProps) {
     themeName,
     remoteEnabled,
     usageAlertPercent,
+    kerjaanReminderEnabled,
+    kerjaanReminderTime,
   ]);
 
   useEffect(() => {
@@ -306,6 +314,33 @@ export function SettingsDialog({ open, onClose }: SettingsDialogProps) {
                       )
                     }
                     className="w-24 rounded bg-secondary px-2 py-1 font-mono text-sm outline-none focus:ring-1 focus:ring-primary"
+                  />
+                </Field>
+                <Field
+                  label="Pengingat pagi (Kerjaan)"
+                  hint="Sekali sehari, toast OS: 'N task hari ini, M nunggak'. Notifnya cuma jalan kalau wmux lagi nyala — kalau baru dibuka lewat jam ini dan belum kekirim hari itu, dikirim sekali pas start."
+                >
+                  <label className="flex w-fit cursor-pointer items-center gap-2 rounded bg-secondary px-3 py-1.5 font-mono text-xs">
+                    <input
+                      type="checkbox"
+                      checked={draft.kerjaanReminderEnabled}
+                      onChange={(e) =>
+                        update("kerjaanReminderEnabled", e.target.checked)
+                      }
+                    />
+                    Nyalakan pengingat
+                  </label>
+                  <input
+                    type="time"
+                    value={draft.kerjaanReminderTime}
+                    // Kosongin satu segmen aja bikin value jadi "" — jangan
+                    // ditulis ke draft, nanti jam tersimpan ketimpa di tengah
+                    // pengetikan. Diamkan: state tetap, DOM biarin apa adanya.
+                    onChange={(e) => {
+                      if (e.target.value)
+                        update("kerjaanReminderTime", e.target.value);
+                    }}
+                    className="mt-2 w-32 rounded bg-secondary px-2 py-1 font-mono text-sm outline-none focus:ring-1 focus:ring-primary"
                   />
                 </Field>
               </div>

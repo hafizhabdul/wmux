@@ -1,4 +1,5 @@
 pub mod agent;
+pub mod boards;
 pub mod browser;
 pub mod commands;
 pub mod cost;
@@ -119,6 +120,9 @@ pub fn run() {
             persistence::load_settings,
             persistence::save_settings,
             persistence::open_data_dir,
+            boards::load_board,
+            boards::save_board,
+            boards::delete_board,
             mailbox::mailbox_send,
             mailbox::mailbox_list_channels,
             mailbox::mailbox_history,

@@ -12,7 +12,7 @@ A Windows-native, multi-pane terminal for people who run **Claude Code** (and fr
 [![Version](https://img.shields.io/badge/version-v0.1.0-blue.svg)]()
 [![Platform: Windows 10+](https://img.shields.io/badge/Platform-Windows%2010%2B-0078D6.svg)]()
 [![Made with Tauri](https://img.shields.io/badge/Made%20with-Tauri%202-24C8DB.svg)](https://tauri.app)
-[![Installer: 2.2 MB](https://img.shields.io/badge/installer-2.2%20MB-brightgreen.svg)]()
+[![Installer: 4.8 MB](https://img.shields.io/badge/installer-4.8%20MB-brightgreen.svg)]()
 
 [Install](#install) · [Features](#features) · [Screenshots](#screenshots) · [Why wmux](#why-wmux) · [Architecture](#architecture)
 
@@ -31,7 +31,7 @@ A Windows-native, multi-pane terminal for people who run **Claude Code** (and fr
 
 You know the dance. You fire off a prompt to your agent, Alt-Tab to Slack while it thinks, and 40 seconds later it's been sitting there waiting for a `y/n` permission the whole time. Or it finished two minutes ago and you didn't notice. You babysit the terminal because it can't tell you anything.
 
-**wmux makes your terminal talk back.** It tails Claude Code's session log in real time and turns "what is the agent doing right now" into a glanceable colored dot — per pane, per tab, across every workspace. Plus everything you'd want from a modern terminal: nested splits, an embedded localhost browser, live cost tracking, SSH, and native Windows polish in a **2.2 MB installer** with no bundled Chromium.
+**wmux makes your terminal talk back.** It tails Claude Code's session log in real time and turns "what is the agent doing right now" into a glanceable colored dot — per pane, per tab, across every workspace. Plus everything you'd want from a modern terminal: nested splits, an embedded localhost browser, live cost tracking, SSH, and native Windows polish in a **4.8 MB installer** with no bundled Chromium.
 
 Inspired by [`manaflow-ai/cmux`](https://github.com/manaflow-ai/cmux) (macOS-only), rebuilt from scratch for Windows — with a few tricks the original doesn't have.
 
@@ -47,7 +47,7 @@ Inspired by [`manaflow-ai/cmux`](https://github.com/manaflow-ai/cmux) (macOS-onl
 - 🌿 **Live git branch + cwd auto-track** — sidebar shows branch & dirty state per pane; `cd` is followed automatically via prompt regex / OSC 7.
 - 🔐 **SSH remote sessions** — spawn a tab whose shell runs on a remote server (uses Windows' built-in OpenSSH, so your keys/config just work). Recently-connected hosts are auto-suggested from `known_hosts`.
 - 📱 **Control from your phone (Tailscale)** — walk away from your desk and still reply to your agent. wmux serves a mobile page bound *only* to your private tailnet (token-protected), showing each tab's live state + the rendered terminal; type a reply and it lands in the real session. Opt-in, off by default.
-- 🪟 **Native Windows polish** — tray icon, hide-to-tray, single-instance, folder pickers, NSIS installer. **2.2 MB installer**, ~5 MB binary. No bundled Chromium.
+- 🪟 **Native Windows polish** — tray icon, hide-to-tray, single-instance, folder pickers, NSIS installer. **4.8 MB installer**, ~8.7 MB binary. No bundled Chromium.
 
 ## Install
 
@@ -306,7 +306,7 @@ Key design decisions are documented in [`DECISIONS.md`](DECISIONS.md).
 | Command logs viewer / replay   | ❌   | ❌                                          | ✅                                                      | ❌               |
 | Session vault (snapshots)      | ❌   | ❌                                          | ✅                                                      | ❌               |
 | Windows-native                  | ✅   | ❌ (macOS only)                              | ✅                                                      | ✅               |
-| Installer size                  | 2.2 MB | n/a                                       | n/a                                                     | Store            |
+| Installer size                  | 4.8 MB | n/a                                       | n/a                                                     | Store            |
 | License                         | MIT  | GPL-3.0                                     | MIT                                                     | MIT              |
 
 ## Known limitations

@@ -1,12 +1,13 @@
-import { useEffect, useMemo, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import { Group, Panel, Separator } from "react-resizable-panels";
 import { Sidebar } from "@/components/sidebar/Sidebar";
 import { ActivityBar } from "@/components/sidebar/ActivityBar";
 import { SourceControlPanel } from "@/components/scm/SourceControlPanel";
 import { LoungePanel } from "@/components/lounge/LoungePanel";
+import { KerjaanView } from "@/components/kerjaan/KerjaanView";
 import { useActivityBarStore } from "@/stores/activityBarStore";
 import { PaneTree } from "@/components/terminal/PaneTree";
-import { disposeTerminal } from "@/components/terminal/Terminal";
+import { disposeTerminal, getTerminal } from "@/components/terminal/Terminal";
 import { collectLeafUiIds } from "@/lib/paneTree";
 import { type SerializedPaneNode, serializeTree, deserializeTree } from "@/lib/paneTree";
 import { CommandPalette } from "@/components/palette/CommandPalette";
@@ -40,6 +41,7 @@ import { setMentionKeywords } from "@/lib/tauri";
 import { useBrowserStore } from "@/stores/browserStore";
 import { useRemoteSync } from "@/hooks/useRemoteSync";
 import { usePlanUsageAlerts } from "@/hooks/usePlanUsageAlerts";
+import { useKerjaanReminder } from "@/hooks/useKerjaanReminder";
 import { useQuery } from "@tanstack/react-query";
 import { cn } from "@/lib/utils";
 
@@ -56,12 +58,16 @@ export default function App() {
   const [sshOpen, setSshOpen] = useState(false);
   const [helpOpen, setHelpOpen] = useState(false);
   const activeView = useActivityBarStore((s) => s.activeView);
+  const kerjaanOpen = useActivityBarStore((s) => s.kerjaanOpen);
 
   // Push tab/agent-state snapshots to the backend remote server (phone view).
   useRemoteSync();
 
   // Desktop notification when Claude plan usage crosses the configured %.
   usePlanUsageAlerts();
+
+  // Once-a-day morning toast: "N task hari ini, M nunggak".
+  useKerjaanReminder();
 
   // Terminals are kept alive across React remounts (pane-tree restructure,
   // tab/workspace switch) and only torn down when a tab is actually removed
@@ -339,6 +345,34 @@ export default function App() {
         return;
       }
 
+      // Ctrl+Shift+T — toggle the Kerjaan overlay (office tasks + board).
+      // Same shape as Ctrl+Shift+M for the mailbox: a boolean, not a view.
+      // Whichever left panel is showing (tabs/scm/lounge) stays untouched.
+      if (e.ctrlKey && e.shiftKey && (e.key === "T" || e.key === "t")) {
+        e.preventDefault();
+        e.stopPropagation();
+        useActivityBarStore.getState().toggleKerjaan();
+        return; // terminal re-focus is handled by its own effect below
+      }
+
+      // Kerjaan covers the main area: every terminal shortcut below is
+      // irrelevant, and Ctrl+D / Ctrl+0 / Ctrl+± belong to the Excalidraw
+      // canvas. Let everything through.
+      // ponytail: blanket return, not a per-key allowlist. FULL list of what
+      // goes dead while Kerjaan is open: Ctrl+Tab / Ctrl+Shift+Tab,
+      // Ctrl+D / Ctrl+Shift+D, Ctrl+Shift+M mailbox, Ctrl+Shift+S screenshot,
+      // Ctrl+, settings, Ctrl+? / Ctrl+/ cheatsheet, Ctrl+= / Ctrl+- / Ctrl+0.
+      // Ctrl+D and the zoom trio are handed to Excalidraw on purpose; mailbox,
+      // screenshot, settings and the cheatsheet are collateral and stay
+      // reachable through Ctrl+K (separate listener, CommandPalette.tsx — the
+      // palette has "Open Mailbox" / "Open Settings" / "Show keyboard
+      // shortcuts" items). Native WebView2 zoom is NOT a risk here:
+      // zoomHotkeysEnabled defaults to false, so Ctrl+± never zooms the page.
+      // MUST stay AFTER the Ctrl+Shift+T block above, else Kerjaan can never be
+      // closed from the keyboard. Ceiling: if some global shortcut really must
+      // live inside Kerjaan, turn this into an allowlist.
+      if (useActivityBarStore.getState().kerjaanOpen) return;
+
       // Ctrl+Tab / Ctrl+Shift+Tab — switch tab
       if (e.ctrlKey && e.key === "Tab") {
         if (store.tabs.length < 2) return;
@@ -402,20 +436,27 @@ export default function App() {
         e.preventDefault();
         e.stopPropagation();
         const s = useSettingsStore.getState();
-        s.update({ fontSize: Math.min(32, s.fontSize + 1) });
+        void s
+          .update({ fontSize: Math.min(32, s.fontSize + 1) })
+          .catch((err) => console.error("save settings failed", err));
         return;
       }
       if (e.ctrlKey && (e.key === "-" || e.key === "_")) {
         e.preventDefault();
         e.stopPropagation();
         const s = useSettingsStore.getState();
-        s.update({ fontSize: Math.max(8, s.fontSize - 1) });
+        void s
+          .update({ fontSize: Math.max(8, s.fontSize - 1) })
+          .catch((err) => console.error("save settings failed", err));
         return;
       }
       if (e.ctrlKey && e.key === "0") {
         e.preventDefault();
         e.stopPropagation();
-        useSettingsStore.getState().update({ fontSize: 13 });
+        void useSettingsStore
+          .getState()
+          .update({ fontSize: 13 })
+          .catch((err) => console.error("save settings failed", err));
         return;
       }
     };
@@ -446,6 +487,20 @@ export default function App() {
       window.removeEventListener("wmux:open-help", onOpenHelp);
     };
   }, []);
+
+  // Terminal only re-focuses when its `active` prop CHANGES, which closing an
+  // overlay does not — focus the live xterm explicitly. Must be an effect, not
+  // a branch inside the Ctrl+Shift+T block: closing via the ActivityBar toggle
+  // (the primary surface) never goes through the keyboard handler, so the
+  // terminal would come back visible but dead until clicked.
+  const prevKerjaanRef = useRef(kerjaanOpen);
+  useEffect(() => {
+    const prev = prevKerjaanRef.current;
+    prevKerjaanRef.current = kerjaanOpen;
+    if (!prev || kerjaanOpen) return; // only on true -> false
+    const uid = useTerminalStore.getState().activeUiId;
+    if (uid) getTerminal(uid)?.xterm.focus();
+  }, [kerjaanOpen]);
 
   const browserVisible = useBrowserStore((s) => s.visible);
 
@@ -521,7 +576,7 @@ export default function App() {
       {activeView === "tabs" && <Sidebar />}
       {activeView === "scm" && <SourceControlPanel />}
       {activeView === "lounge" && <LoungePanel />}
-      <div className="flex-1 overflow-hidden">
+      <div className="relative flex-1 overflow-hidden">
         {/* Group is ALWAYS mounted; only the browser Panel/Separator toggle.
             Keeping the terminal Panel as a stable first child means its
             Terminals never unmount when the browser opens/closes — otherwise
@@ -539,6 +594,14 @@ export default function App() {
             </Panel>
           )}
         </Group>
+        {/* Sibling of <Group>, NOT inside <Panel id="terminal-area">: an
+            overlay in there leaves the orphan browser toolbar visible beside
+            it (useOverlay only hides the native webview, not its DOM). The
+            browser Panel/Separator stay mounted on purpose — unmounting them
+            in the same commit that raises the overlay count runs cleanup
+            instead of the effect body, so browserHide() never fires and the
+            native webview keeps painting on top of Kerjaan. */}
+        {kerjaanOpen && <KerjaanView />}
       </div>
     </main>
   );

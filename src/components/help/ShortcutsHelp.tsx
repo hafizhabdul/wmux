@@ -46,6 +46,7 @@ const GROUPS: Group[] = [
   {
     label: "Panels",
     shortcuts: [
+      { keys: ["Ctrl", "Shift", "T"], action: "Toggle Kerjaan (task kantor)" },
       { keys: ["Ctrl", "Shift", "M"], action: "Open Mailbox (cross-agent channels)" },
       { keys: ["Ctrl", ","], action: "Open Settings" },
       { keys: ["Ctrl", "?"], action: "Open this shortcuts help" },

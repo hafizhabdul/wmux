@@ -20,6 +20,8 @@ const DEFAULTS: Settings = {
   themeName: "wmux-default",
   remoteEnabled: false,
   usageAlertPercent: 80,
+  kerjaanReminderEnabled: true,
+  kerjaanReminderTime: "09:00",
 };
 
 export const useSettingsStore = create<SettingsStore>((set, get) => ({
@@ -49,15 +51,17 @@ export const useSettingsStore = create<SettingsStore>((set, get) => ({
       themeName: next.themeName,
       remoteEnabled: next.remoteEnabled,
       usageAlertPercent: next.usageAlertPercent,
+      kerjaanReminderEnabled: next.kerjaanReminderEnabled,
+      kerjaanReminderTime: next.kerjaanReminderTime,
     };
     set(patch);
     if (patch.remoteEnabled !== undefined) {
       setRemoteEnabled(patch.remoteEnabled).catch(() => {});
     }
-    try {
-      await saveSettings(payload);
-    } catch (e) {
-      console.error("save settings failed", e);
-    }
+    // Deliberately NOT wrapped in try/catch: a swallowed write error lets
+    // SettingsDialog clear its "unsaved" badge and print "Settings synced"
+    // while config.toml never changed. Let it reject — the dialog's own catch
+    // keeps `dirty` on, which is the honest signal.
+    await saveSettings(payload);
   },
 }));

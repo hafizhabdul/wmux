@@ -17,6 +17,7 @@ import {
   Keyboard,
   Camera,
   Coffee,
+  ListTodo,
 } from "lucide-react";
 import { useTerminalStore } from "@/stores/terminalStore";
 import { useBrowserStore } from "@/stores/browserStore";
@@ -264,6 +265,17 @@ export function CommandPalette() {
               onSelect={() =>
                 runAndClose(() => {
                   useActivityBarStore.getState().setView("lounge");
+                })
+              }
+            />
+            <PaletteItem
+              value="kerjaan task kantor todo papan board coret excalidraw"
+              icon={<ListTodo className="size-3.5" />}
+              label="Buka Kerjaan (task kantor)"
+              shortcut="Ctrl+Shift+T"
+              onSelect={() =>
+                runAndClose(() => {
+                  useActivityBarStore.getState().setKerjaan(true);
                 })
               }
             />

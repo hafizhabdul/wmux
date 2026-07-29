@@ -151,6 +151,8 @@ export interface Settings {
   themeName: string;
   remoteEnabled: boolean;
   usageAlertPercent: number;
+  kerjaanReminderEnabled: boolean;
+  kerjaanReminderTime: string;
 }
 
 export async function loadSettings(): Promise<Settings> {
@@ -465,4 +467,42 @@ export async function browserForward(): Promise<void> {
 }
 export async function browserReload(): Promise<void> {
   return invoke<void>("browser_reload");
+}
+
+// ---- Kerjaan boards (Excalidraw, one file per project) ----
+
+// One promise chain per board id. Without it the save from an outgoing
+// <KerjaanBoard> and the load from the incoming one (project A -> B -> A) are
+// two independent invokes: the load can be served before the save's atomic
+// rename lands, so the board reloads stale content and is then written back —
+// or, on Windows, the read hits the rename as a sharing violation.
+const boardIo = new Map<string, Promise<unknown>>();
+
+function queueBoard<T>(id: string, run: () => Promise<T>): Promise<T> {
+  // `.then(run, run)` so one failed call does not poison the rest of the chain.
+  const next = (boardIo.get(id) ?? Promise.resolve()).then(run, run);
+  boardIo.set(id, next);
+  // Drop the entry once idle: the map stays the size of the boards in flight.
+  void next.catch(() => {}).then(() => {
+    if (boardIo.get(id) === next) boardIo.delete(id);
+  });
+  return next;
+}
+
+/**
+ * Raw serializeAsJSON() output, or null if this project has no board file yet.
+ * REJECTS on a read or permission error — null means "absent", never "could not
+ * read". Callers must not open an empty canvas on rejection (that would
+ * overwrite the board they failed to read).
+ */
+export async function loadBoard(id: string): Promise<string | null> {
+  return queueBoard(id, () => invoke<string | null>("load_board", { id }));
+}
+
+export async function saveBoard(id: string, json: string): Promise<void> {
+  return queueBoard(id, () => invoke<void>("save_board", { id, json }));
+}
+
+export async function deleteBoard(id: string): Promise<void> {
+  return queueBoard(id, () => invoke<void>("delete_board", { id }));
 }
