@@ -26,6 +26,7 @@ function task(over: Partial<Task> & { id: string }): Task {
     projectId: "p1",
     plannedFor: null,
     doneAt: null,
+    startedAt: null,
     ...over,
   };
 }

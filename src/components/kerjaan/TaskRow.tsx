@@ -1,7 +1,7 @@
 import { useEffect, useRef, useState } from "react";
-import { Check, X } from "lucide-react";
+import { Check, Play, X } from "lucide-react";
 import { cn } from "@/lib/utils";
-import { labelTerjadwal, overdueLabel, timeLabel, type Task } from "@/lib/kerjaan";
+import { labelTerjadwal, overdueLabel, statusOf, timeLabel, type Task } from "@/lib/kerjaan";
 import { useTasksStore } from "@/stores/tasksStore";
 
 interface TaskRowProps {
@@ -114,6 +114,12 @@ export function TaskRow({ task, today }: TaskRowProps) {
           </div>
         )}
       </div>
+
+      {/* Status and date are independent: this task can sit in KELEWAT and still
+          be in the DIKERJAIN column. The marker says so, in any section. */}
+      {statusOf(task) === "doing" && (
+        <Play role="img" aria-label="lagi dikerjain" className="size-2.5 shrink-0 text-primary/70" />
+      )}
 
       {editing ? (
         <input

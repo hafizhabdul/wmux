@@ -1,9 +1,14 @@
 import { create } from "zustand";
 import { persist } from "zustand/middleware";
-import type { Project, Task } from "@/lib/kerjaan";
+import {
+  statusFields,
+  type Project,
+  type Task,
+  type TaskStatus,
+} from "@/lib/kerjaan";
 
 // Re-export so components import task types from one place.
-export type { Project, Task } from "@/lib/kerjaan";
+export type { Project, Task, TaskStatus } from "@/lib/kerjaan";
 
 const rid = () => Math.random().toString(36).slice(2);
 
@@ -15,6 +20,7 @@ interface TasksStore {
   selectedTaskId: string | null; // the board follows this
   lastBoardProjectId: string | null; // last board opened (fallback)
   reminderSentOn: string | null; // 'YYYY-MM-DD' of the last morning reminder
+  kerjaanMode: "list" | "kanban"; // remembered across restarts
 
   addProject(name: string, color: string): void;
   renameProject(id: string, name: string): void;
@@ -27,11 +33,14 @@ interface TasksStore {
   setPlanned(id: string, plannedFor: string | null): void;
   setTaskProject(id: string, projectId: string): void;
   toggleDone(id: string): void;
+  /** The ONE write gate for status. Checkbox, drag, and the arrow buttons all go through here. */
+  setStatus(id: string, next: TaskStatus): void;
   removeTask(id: string): void;
 
   setFilter(id: string | null): void;
   selectTask(id: string): void;
   markReminderSent(day: string): void;
+  setKerjaanMode(m: "list" | "kanban"): void;
 }
 
 // ponytail: one flat store + default `persist` (localStorage, whole JSON rewritten
@@ -42,7 +51,7 @@ interface TasksStore {
 // same, only the `persist` adapter changes.
 export const useTasksStore = create<TasksStore>()(
   persist(
-    (set) => ({
+    (set, get) => ({
       projects: [],
       tasks: [],
       filterProjectId: null,
@@ -50,6 +59,13 @@ export const useTasksStore = create<TasksStore>()(
       selectedTaskId: null,
       lastBoardProjectId: null,
       reminderSentOn: null,
+      // ponytail: kerjaanMode rides `persist` with no version/migrate. Safe: a
+      // top-level key missing from the old localStorage object overwrites
+      // nothing, so the initializer wins. The opposite of `tasks` — that key
+      // EXISTS and holds an array, so it overwrites wholesale, all the way in
+      // (which is why startedAt can be undefined at runtime). Ceiling: the day
+      // a field INSIDE tasks needs a non-null default, add real version+migrate.
+      kerjaanMode: "list",
 
       addProject: (name, color) =>
         set((s) => {
@@ -99,6 +115,7 @@ export const useTasksStore = create<TasksStore>()(
             projectId,
             plannedFor,
             doneAt: null,
+            startedAt: null,
           };
           return { tasks: [...s.tasks, task], lastProjectId: projectId };
         }),
@@ -124,14 +141,24 @@ export const useTasksStore = create<TasksStore>()(
           tasks: s.tasks.map((t) => (t.id === id ? { ...t, projectId } : t)),
         })),
 
-      toggleDone: (id) =>
+      // The single write gate for status. Every path — the list checkbox, a card
+      // drag, the arrow buttons — goes through here, so no second path can drift
+      // out of sync. The transition arithmetic itself lives in the pure module so
+      // `bun test` can lock the invariants down (kerjaan.ts statusFields).
+      setStatus: (id, next) =>
         set((s) => ({
           tasks: s.tasks.map((t) =>
-            t.id === id
-              ? { ...t, doneAt: t.doneAt === null ? Date.now() : null }
-              : t,
+            t.id === id ? { ...t, ...statusFields(t, next, Date.now()) } : t,
           ),
         })),
+
+      // Thin wrapper, on purpose: a checkbox has two states, so un-ticking can
+      // only mean one thing and "todo" is the honest one. It DOES drop startedAt
+      // — want to keep working on it? drag the card, or press the arrow button.
+      toggleDone: (id) => {
+        const t = get().tasks.find((x) => x.id === id);
+        if (t) get().setStatus(id, t.doneAt ? "todo" : "done");
+      },
 
       removeTask: (id) =>
         set((s) => ({
@@ -157,6 +184,13 @@ export const useTasksStore = create<TasksStore>()(
         })),
 
       markReminderSent: (day) => set({ reminderSentOn: day }),
+
+      // ONE field, one line. It must NOT touch selectedTaskId / lastBoardProjectId /
+      // filterProjectId: switching to kanban unmounts <KerjaanBoard>, and its
+      // cleanup flush closes over the projectId of the LAST render. Change the
+      // board's project in the same commit as the unmount and the flush writes
+      // project A's drawing into project B's file (KerjaanBoard.tsx:121-123).
+      setKerjaanMode: (m) => set({ kerjaanMode: m }),
     }),
     { name: "wmux-tasks" },
   ),

@@ -7,6 +7,19 @@ versioning follows [SemVer](https://semver.org/spec/v2.0.0.html).
 ## [Unreleased]
 
 ### Added
+- **Kanban board inside Kerjaan** — a `[List] [Kanban]` toggle in the Kerjaan
+  header swaps the list+board split for three status columns: **BELUM ‖
+  DIKERJAIN ‖ KELAR**. Drag a card between columns, or use the arrow buttons if
+  you'd rather not touch the mouse. Nothing new is stored for "status": it is
+  derived from `startedAt` + `doneAt`, so an impossible state (done with no
+  timestamp) cannot be typed, and v0.5.0 tasks load unchanged. Two things the
+  section list could not say: cards in DIKERJAIN show how long they've been
+  there ("sejak 8 hari", flagged past 72 h), and the KELAR column keeps the last
+  7 days — so a task you ticked yesterday by mistake can be dragged back.
+  Dropping a card never touches its date; the list marks in-progress tasks with
+  a small ▶ instead. Requires `dragDropEnabled: false` (HTML5 drag on Windows),
+  which is why the app now guards `dragover`/`drop` globally: without it,
+  dropping a file on the window would navigate the webview away from the app.
 - **Kerjaan — office task list + scribble board** (`Ctrl+Shift+T`, or the ☑ button
   under the divider in the activity bar). Left: your work tasks in auto-sorted
   sections (Kelewat with an age badge → Hari ini → Terjadwal → Suatu hari → Kelar
