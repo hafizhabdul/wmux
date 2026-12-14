@@ -47,6 +47,9 @@ Inspired by [`manaflow-ai/cmux`](https://github.com/manaflow-ai/cmux) (macOS-onl
 - 🌿 **Live git branch + cwd auto-track** — sidebar shows branch & dirty state per pane; `cd` is followed automatically via prompt regex / OSC 7.
 - 🔐 **SSH remote sessions** — spawn a tab whose shell runs on a remote server (uses Windows' built-in OpenSSH, so your keys/config just work). Recently-connected hosts are auto-suggested from `known_hosts`.
 - 📱 **Control from your phone (Tailscale)** — walk away from your desk and still reply to your agent. wmux serves a mobile page bound *only* to your private tailnet (token-protected), showing each tab's live state + the rendered terminal; type a reply and it lands in the real session. Opt-in, off by default.
+- 💬 **AI Chat, bring your own key**: a T3-style chat overlay (`Ctrl+Shift+A`) for any OpenAI-compatible endpoint, including OpenRouter, OpenAI, Groq, DeepSeek, and local Ollama / LM Studio for uncensored models. Keys are stored in Windows Credential Manager.
+- 🌲 **Worktree per agent + diff viewer**: spin up a git worktree on a new branch with an agent already running in it, then review its changes file by file.
+- 🔌 **MCP server**: an opt-in localhost endpoint that lets Claude Code and other agents list tabs, read and type into terminals, use the mailbox, and open the browser pane.
 - 🪟 **Native Windows polish** — tray icon, hide-to-tray, single-instance, folder pickers, NSIS installer. **4.8 MB installer**, ~8.7 MB binary. No bundled Chromium.
 
 ## Install

@@ -7,6 +7,34 @@ versioning follows [SemVer](https://semver.org/spec/v2.0.0.html).
 ## [Unreleased]
 
 ### Added
+- **AI Chat, bring your own key** (`Ctrl+Shift+A`, or the ✦ button in the
+  activity bar). A T3-Chat-style overlay: conversation list, provider + model
+  picker, streaming replies with markdown and code blocks, a collapsible
+  reasoning block, Stop / Regenerate / Copy, a system prompt and temperature per
+  chat. It talks to any **OpenAI-compatible** endpoint: OpenRouter, OpenAI, Groq,
+  DeepSeek, or local servers (Ollama, LM Studio, llama.cpp) for uncensored or
+  abliterated models. Add providers in Settings → AI Providers. Requests run in
+  Rust, so there is no CORS and the key never reaches the webview. Keys live in
+  Windows Credential Manager, providers in `llm.toml`, chats in `chats\*.json`.
+- **Gemini CLI + OpenCode detection.** The agent dot now also tracks Gemini CLI
+  and OpenCode sessions (alongside Claude Code and Codex), and the sidebar shows
+  which agent is running in each tab.
+- **Worktree per agent + diff viewer.** Source Control → Worktrees creates
+  `<repo>.worktrees/<branch>` on a new branch and opens a tab there, optionally
+  launching claude/codex/gemini/opencode, so parallel agents never step on each
+  other. Click a changed file to open a diff overlay.
+- **wmux as an MCP server** (opt-in, Settings → MCP Server). Listens on
+  `127.0.0.1:8474/mcp` with a bearer token and exposes list_tabs, read_terminal,
+  send_input, mailbox_send/read, open_browser and notify, so an agent can watch
+  and drive the other panes. The settings page has a ready-to-copy
+  `claude mcp add` line.
+
+### Fixed
+- The browser pane and the Kerjaan task list opened as 38 px slivers:
+  react-resizable-panels v4 reads numeric sizes as pixels, so sizes are now
+  percentages.
+
+### Added (0.5.0 – 0.6.0)
 - **Kanban board inside Kerjaan** — a `[List] [Kanban]` toggle in the Kerjaan
   header swaps the list+board split for three status columns: **BELUM ‖
   DIKERJAIN ‖ KELAR**. Drag a card between columns, or use the arrow buttons if
