@@ -621,14 +621,14 @@ export default function App() {
             Terminals never unmount when the browser opens/closes — otherwise
             toggling would tear down every PTY (killed all sessions). */}
         <Group orientation="horizontal" className="h-full w-full flex">
-          <Panel id="terminal-area" minSize={30} className="overflow-hidden">
+          <Panel id="terminal-area" minSize="30%" className="overflow-hidden">
             {renderTerminalArea()}
           </Panel>
           {browserVisible && (
             <Separator className="w-px shrink-0 bg-border hover:bg-primary/40 transition-colors cursor-col-resize" />
           )}
           {browserVisible && (
-            <Panel id="browser-pane" defaultSize={40} minSize={20} className="overflow-hidden">
+            <Panel id="browser-pane" defaultSize="40%" minSize="20%" className="overflow-hidden">
               <BrowserPane />
             </Panel>
           )}

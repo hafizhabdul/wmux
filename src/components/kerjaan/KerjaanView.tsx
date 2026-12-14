@@ -42,7 +42,7 @@ export function KerjaanView() {
         <Kanban today={today} onAskDelete={setAskDelete} />
       ) : (
         <Group orientation="horizontal" className="flex h-full w-full">
-          <Panel id="kerjaan-list" defaultSize={38} minSize={0} className="overflow-hidden">
+          <Panel id="kerjaan-list" defaultSize="38%" minSize={0} className="overflow-hidden">
             <TaskList today={today} onAskDelete={setAskDelete} />
           </Panel>
           <Separator className="w-px shrink-0 cursor-col-resize bg-border transition-colors hover:bg-primary/40" />

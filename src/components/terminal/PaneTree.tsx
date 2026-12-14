@@ -49,7 +49,7 @@ export function PaneTree({ node, active }: PaneTreeProps) {
       )}
       id={`split-${node.id}`}
     >
-      <Panel defaultSize={50} minSize={10} className="overflow-hidden">
+      <Panel defaultSize="50%" minSize="10%" className="overflow-hidden">
         <PaneTree node={node.first} active={active} />
       </Panel>
       <Separator
@@ -60,7 +60,7 @@ export function PaneTree({ node, active }: PaneTreeProps) {
             : "h-px cursor-row-resize",
         )}
       />
-      <Panel defaultSize={50} minSize={10} className="overflow-hidden">
+      <Panel defaultSize="50%" minSize="10%" className="overflow-hidden">
         <PaneTree node={node.second} active={active} />
       </Panel>
     </Group>
