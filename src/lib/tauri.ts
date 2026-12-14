@@ -1,5 +1,6 @@
 import { invoke, Channel } from "@tauri-apps/api/core";
 import type { Chat, LlmUsage, WireMessage } from "@/lib/llm";
+import type { AgentKind } from "@/lib/agents";
 
 export type PtyEvent =
   | { type: "output"; data: number[] }
@@ -78,6 +79,8 @@ export interface AgentEvent {
   state: AgentState;
   projectDir: string | null;
   sessionId: string | null;
+  /** Agent owning the freshest session for this cwd; null until one is seen. */
+  agent: AgentKind | null;
 }
 
 export async function startAgentDetection(
@@ -324,6 +327,7 @@ export interface RemoteSnapshotTab {
   title: string;
   workspace: string;
   state: AgentState;
+  agent: AgentKind | null;
 }
 
 /** Push the current tab/agent-state snapshot to the backend remote server. */

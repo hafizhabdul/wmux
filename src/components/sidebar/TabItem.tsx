@@ -3,6 +3,7 @@ import { X, GitBranch } from "lucide-react";
 import { getGitStatus } from "@/lib/tauri";
 import type { Tab } from "@/stores/terminalStore";
 import { cn } from "@/lib/utils";
+import { agentLabel } from "@/lib/agents";
 
 interface TabItemProps {
   tab: Tab;
@@ -30,6 +31,18 @@ export function TabItem({
     staleTime: 25_000,
     refetchOnMount: false,
   });
+
+  // Only label the agent while it's doing something — a stale session file for
+  // this cwd would otherwise tag every tab opened there.
+  const agent =
+    tab.agent && tab.agentState && tab.agentState !== "idle"
+      ? agentLabel(tab.agent)
+      : null;
+  const stateLabel = tab.exited
+    ? "exited"
+    : !tab.tabId
+      ? "starting"
+      : (tab.agentState ?? "idle");
 
   return (
     <div
@@ -64,15 +77,18 @@ export function TabItem({
                     ? "bg-agent-done"
                     : "bg-muted-foreground/40",
         )}
-        aria-label={
-          tab.exited
-            ? "exited"
-            : !tab.tabId
-              ? "starting"
-              : (tab.agentState ?? "idle")
-        }
+        aria-label={agent ? `${agent}: ${stateLabel}` : stateLabel}
+        title={agent ? `${agent}: ${stateLabel}` : stateLabel}
       />
       <span className="flex-1 truncate">{tab.title}</span>
+      {agent && (
+        <span
+          className="rounded bg-muted px-1 py-px font-mono text-[9px] text-muted-foreground leading-none"
+          title={`${agent} session detected in this folder`}
+        >
+          {agent}
+        </span>
+      )}
       {paneCount && paneCount > 1 ? (
         <span
           className="rounded bg-primary/20 px-1 py-px font-mono text-[9px] text-primary leading-none"

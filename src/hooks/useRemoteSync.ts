@@ -28,6 +28,7 @@ export function useRemoteSync() {
           title: t.title,
           workspace: wsName.get(tabWorkspace.get(t.uiId) ?? "") ?? "",
           state: t.agentState ?? "idle",
+          agent: t.agent,
         }));
       remoteUpdateSnapshot(snap).catch(() => {});
     };

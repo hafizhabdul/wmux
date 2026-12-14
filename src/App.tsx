@@ -150,6 +150,7 @@ export default function App() {
           exited: false,
           agentState: null,
           sessionId: null,
+          agent: null,
         }));
 
         // Build tab groups. Prefer new format (pre-built trees on state),

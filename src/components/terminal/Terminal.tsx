@@ -263,7 +263,7 @@ export function Terminal({
                   .catch(() => {})
                   .finally(() => {
                     startAgentDetection(uiId, newCwd, (e) => {
-                      setAgentState(uiId, e.state, e.sessionId);
+                      setAgentState(uiId, e.state, e.sessionId, e.agent);
                     }).catch((err) =>
                       console.error("agent detection restart failed", err),
                     );
@@ -295,7 +295,7 @@ export function Terminal({
         if (cwd && !lt.agentStarted) {
           lt.agentStarted = true;
           startAgentDetection(uiId, cwd, (evt) => {
-            setAgentState(uiId, evt.state, evt.sessionId);
+            setAgentState(uiId, evt.state, evt.sessionId, evt.agent);
           }).catch((e) => console.error("agent detection failed", e));
         }
 

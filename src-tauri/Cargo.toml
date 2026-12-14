@@ -49,6 +49,11 @@ reqwest = { version = "0.13", features = ["json"] }
 # API keys live in Windows Credential Manager (default `v1` feature = the
 # windows-native store), never in llm.toml.
 keyring = "4"
+# Agent detection (agent.rs): OpenCode keeps sessions in SQLite (opencode.db);
+# bundled = compile SQLite in, no system lib needed on Windows.
+rusqlite = { version = "0.44.0", features = ["bundled"] }
+# Gemini CLI legacy project dirs are sha256(projectRoot) hex (already in the lock tree).
+sha2 = "0.10"
 
 [profile.release]
 codegen-units = 1

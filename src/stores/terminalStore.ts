@@ -1,5 +1,6 @@
 import { create } from "zustand";
 import type { ShellInfo, AgentState } from "@/lib/tauri";
+import type { AgentKind } from "@/lib/agents";
 import {
   collectLeafUiIds,
   containsLeaf,
@@ -29,6 +30,7 @@ export interface Tab {
   exited: boolean;
   agentState: AgentState | null;
   sessionId: string | null;
+  agent: AgentKind | null;
 }
 
 /** A "tab" in the sidebar — a tree of panes shown together when active. */
@@ -60,6 +62,7 @@ interface TerminalStore {
     uiId: string,
     state: AgentState,
     sessionId: string | null,
+    agent: AgentKind | null,
   ) => void;
   updateTabCwd: (uiId: string, cwd: string) => void;
   hydrate: (payload: {
@@ -122,6 +125,7 @@ export const useTerminalStore = create<TerminalStore>((set, get) => ({
       exited: false,
       agentState: null,
       sessionId: null,
+      agent: null,
     };
     const group: TabGroup = {
       id: genId(),
@@ -202,10 +206,10 @@ export const useTerminalStore = create<TerminalStore>((set, get) => ({
     }));
   },
 
-  setAgentState: (uiId, agentState, sessionId) => {
+  setAgentState: (uiId, agentState, sessionId, agent) => {
     set((state) => ({
       tabs: state.tabs.map((t) =>
-        t.uiId === uiId ? { ...t, agentState, sessionId } : t,
+        t.uiId === uiId ? { ...t, agentState, sessionId, agent } : t,
       ),
     }));
   },
@@ -238,6 +242,7 @@ export const useTerminalStore = create<TerminalStore>((set, get) => ({
       exited: false,
       agentState: null,
       sessionId: null,
+      agent: null,
     };
 
     const newRoot = splitAtLeaf(group.root, uiId, direction, newUiId);
