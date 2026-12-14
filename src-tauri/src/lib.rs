@@ -6,6 +6,7 @@ pub mod cost;
 pub mod git;
 pub mod llm;
 pub mod mailbox;
+pub mod mcp;
 pub mod mention;
 pub mod metadata;
 pub mod persistence;
@@ -30,6 +31,8 @@ pub struct AppState {
     pub browser_open: Arc<AtomicBool>,
     /// In-flight AI chat streams: stream id -> cancel signal (llm.rs).
     pub llm_streams: Arc<DashMap<String, Arc<tokio::sync::Notify>>>,
+    /// wmux-as-MCP-server switch + token (mcp.rs).
+    pub mcp: Arc<mcp::McpState>,
 }
 
 #[cfg_attr(mobile, tauri::mobile_entry_point)]
@@ -69,6 +72,13 @@ pub fn run() {
             {
                 let st = app.state::<AppState>();
                 remote::start(st.remote.clone(), st.sessions.clone());
+                // MCP server on 127.0.0.1:8474 — 503 until enabled in Settings.
+                mcp::start(
+                    app.handle().clone(),
+                    st.mcp.clone(),
+                    st.remote.clone(),
+                    st.sessions.clone(),
+                );
             }
             // Auto-open devtools for v0.1.0 debugging release binary.
             // TODO: gate behind WMUX_DEBUG env var or remove in v0.2.
@@ -156,6 +166,8 @@ pub fn run() {
             remote::get_remote_info,
             remote::set_remote_enabled,
             remote::remote_update_snapshot,
+            mcp::get_mcp_info,
+            mcp::set_mcp_enabled,
             usage::get_claude_usage,
         ])
         .run(tauri::generate_context!())

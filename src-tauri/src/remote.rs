@@ -74,6 +74,24 @@ impl RemoteState {
         *self.snapshot.lock() = json;
     }
 
+    /// The last snapshot pushed by the frontend (`{"tabs":[...]}`), for mcp.rs.
+    pub fn snapshot(&self) -> String {
+        self.snapshot.lock().clone()
+    }
+
+    /// For tests: like `new()` but never reads or writes
+    /// `%APPDATA%\wmux\remote-token.txt`.
+    #[cfg(test)]
+    pub(crate) fn for_test() -> Self {
+        Self {
+            token: "test-token".into(),
+            enabled: AtomicBool::new(false),
+            snapshot: Mutex::new("{\"tabs\":[]}".to_string()),
+            screens: DashMap::new(),
+            url: Mutex::new(None),
+        }
+    }
+
     /// Create (or resize) the emulator for a tab. Called at spawn + on resize so
     /// the virtual screen matches the real PTY dimensions.
     pub fn ensure_screen(&self, tab_id: &str, rows: u16, cols: u16) {

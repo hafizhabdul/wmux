@@ -1,6 +1,6 @@
 use serde::{Deserialize, Serialize};
 use std::io::Write;
-use std::path::PathBuf;
+use std::path::{Path, PathBuf};
 use std::time::{SystemTime, UNIX_EPOCH};
 use tracing::warn;
 
@@ -28,7 +28,7 @@ pub struct MailboxMessage {
     pub kind: Option<String>,
 }
 
-fn mailbox_dir() -> Option<PathBuf> {
+pub fn mailbox_dir() -> Option<PathBuf> {
     let appdata = std::env::var("APPDATA").ok()?;
     let dir = PathBuf::from(appdata).join("wmux").join("mailbox");
     if let Err(e) = std::fs::create_dir_all(&dir) {
@@ -67,7 +67,14 @@ pub struct SendArgs {
 
 #[tauri::command]
 pub fn mailbox_send(args: SendArgs) -> Result<(), String> {
-    let path = channel_path(&args.channel).ok_or("invalid channel name")?;
+    send_in(&mailbox_dir().ok_or("mailbox dir unavailable")?, args)
+}
+
+/// `mailbox_send` against an explicit mailbox dir (mcp.rs, tests).
+pub fn send_in(dir: &Path, args: SendArgs) -> Result<(), String> {
+    let safe = safe_channel_name(&args.channel).ok_or("invalid channel name")?;
+    std::fs::create_dir_all(dir).map_err(|e| format!("create mailbox dir: {e}"))?;
+    let path = dir.join(format!("{safe}.jsonl"));
     let now = SystemTime::now()
         .duration_since(UNIX_EPOCH)
         .map(|d| d.as_millis() as i64)
@@ -113,7 +120,15 @@ pub fn mailbox_list_channels() -> Vec<String> {
 
 #[tauri::command]
 pub fn mailbox_history(channel: String, limit: u32) -> Vec<MailboxMessage> {
-    let Some(path) = channel_path(&channel) else { return vec![] };
+    mailbox_dir()
+        .map(|dir| history_in(&dir, &channel, limit))
+        .unwrap_or_default()
+}
+
+/// `mailbox_history` against an explicit mailbox dir (mcp.rs, tests).
+pub fn history_in(dir: &Path, channel: &str, limit: u32) -> Vec<MailboxMessage> {
+    let Some(safe) = safe_channel_name(channel) else { return vec![] };
+    let path = dir.join(format!("{safe}.jsonl"));
     let Ok(content) = std::fs::read_to_string(&path) else { return vec![] };
     let mut msgs: Vec<MailboxMessage> = content
         .lines()

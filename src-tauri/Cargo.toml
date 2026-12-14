@@ -65,3 +65,5 @@ strip = true
 [dev-dependencies]
 # llm.rs integration test: streams an SSE body from a local axum mock server.
 futures-util = "0.3"
+# mcp.rs tests drive the axum router in-process via ServiceExt::oneshot.
+tower = { version = "0.5", features = ["util"] }

@@ -72,6 +72,9 @@ pub struct Settings {
     /// Remote access (phone over Tailscale) on/off. Default off; opt-in.
     #[serde(default)]
     pub remote_enabled: bool,
+    /// wmux as an MCP server on 127.0.0.1:8474 (mcp.rs). Default off; opt-in.
+    #[serde(default)]
+    pub mcp_enabled: bool,
     /// Fire an OS notification when Claude plan usage (5h/weekly) crosses this
     /// percentage. 0 disables. Default 80.
     #[serde(default = "default_usage_alert")]
@@ -111,6 +114,7 @@ impl Default for Settings {
             mention_keywords: vec![],
             theme_name: default_theme(),
             remote_enabled: false,
+            mcp_enabled: false,
             usage_alert_percent: default_usage_alert(),
             kerjaan_reminder_enabled: default_kerjaan_reminder_enabled(),
             kerjaan_reminder_time: default_kerjaan_reminder_time(),

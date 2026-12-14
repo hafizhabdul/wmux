@@ -154,6 +154,7 @@ export interface Settings {
   mentionKeywords: string[];
   themeName: string;
   remoteEnabled: boolean;
+  mcpEnabled: boolean;
   usageAlertPercent: number;
   kerjaanReminderEnabled: boolean;
   kerjaanReminderTime: string;
@@ -320,6 +321,24 @@ export async function getRemoteInfo(): Promise<RemoteInfo> {
 
 export async function setRemoteEnabled(enabled: boolean): Promise<void> {
   return invoke<void>("set_remote_enabled", { enabled });
+}
+
+// ---- wmux as an MCP server (127.0.0.1:8474) ----
+
+export interface McpInfo {
+  endpoint: string;
+  token: string;
+  enabled: boolean;
+  /** Listener failure (e.g. port taken), null when the server is up. */
+  error: string | null;
+}
+
+export async function getMcpInfo(): Promise<McpInfo> {
+  return invoke<McpInfo>("get_mcp_info");
+}
+
+export async function setMcpEnabled(enabled: boolean): Promise<void> {
+  return invoke<void>("set_mcp_enabled", { enabled });
 }
 
 export interface RemoteSnapshotTab {

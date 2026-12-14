@@ -3,6 +3,7 @@ import {
   loadSettings,
   saveSettings,
   setRemoteEnabled,
+  setMcpEnabled,
   type Settings,
 } from "@/lib/tauri";
 
@@ -19,6 +20,7 @@ const DEFAULTS: Settings = {
   mentionKeywords: [],
   themeName: "wmux-default",
   remoteEnabled: false,
+  mcpEnabled: false,
   usageAlertPercent: 80,
   kerjaanReminderEnabled: true,
   kerjaanReminderTime: "09:00",
@@ -34,6 +36,7 @@ export const useSettingsStore = create<SettingsStore>((set, get) => ({
       set({ ...DEFAULTS, ...s, loaded: true });
       // Sync the backend remote server's live flag with the persisted setting.
       setRemoteEnabled(s.remoteEnabled ?? false).catch(() => {});
+      setMcpEnabled(s.mcpEnabled ?? false).catch(() => {});
     } catch (e) {
       console.error("load settings failed", e);
       set({ loaded: true });
@@ -50,6 +53,7 @@ export const useSettingsStore = create<SettingsStore>((set, get) => ({
       mentionKeywords: next.mentionKeywords,
       themeName: next.themeName,
       remoteEnabled: next.remoteEnabled,
+      mcpEnabled: next.mcpEnabled,
       usageAlertPercent: next.usageAlertPercent,
       kerjaanReminderEnabled: next.kerjaanReminderEnabled,
       kerjaanReminderTime: next.kerjaanReminderTime,
@@ -57,6 +61,9 @@ export const useSettingsStore = create<SettingsStore>((set, get) => ({
     set(patch);
     if (patch.remoteEnabled !== undefined) {
       setRemoteEnabled(patch.remoteEnabled).catch(() => {});
+    }
+    if (patch.mcpEnabled !== undefined) {
+      setMcpEnabled(patch.mcpEnabled).catch(() => {});
     }
     // Deliberately NOT wrapped in try/catch: a swallowed write error lets
     // SettingsDialog clear its "unsaved" badge and print "Settings synced"

@@ -21,12 +21,14 @@ import { useSettingsStore } from "@/stores/settingsStore";
 import { THEMES } from "@/lib/themes";
 import { useOverlay } from "@/hooks/useOverlay";
 import { AiProvidersSection } from "./AiProvidersSection";
+import { McpServerSection } from "./McpServerSection";
 
 export type SettingsSection =
   | "appearance"
   | "behavior"
   | "mailbox"
   | "remote"
+  | "mcp"
   | "ai"
   | "advanced";
 
@@ -55,6 +57,7 @@ export function SettingsDialog({ open, onClose, initialSection }: SettingsDialog
   const mentionKeywords = useSettingsStore((s) => s.mentionKeywords);
   const themeName = useSettingsStore((s) => s.themeName);
   const remoteEnabled = useSettingsStore((s) => s.remoteEnabled);
+  const mcpEnabled = useSettingsStore((s) => s.mcpEnabled);
   const usageAlertPercent = useSettingsStore((s) => s.usageAlertPercent);
   const kerjaanReminderEnabled = useSettingsStore(
     (s) => s.kerjaanReminderEnabled,
@@ -74,6 +77,7 @@ export function SettingsDialog({ open, onClose, initialSection }: SettingsDialog
         mentionKeywords,
         themeName,
         remoteEnabled,
+        mcpEnabled,
         usageAlertPercent,
         kerjaanReminderEnabled,
         kerjaanReminderTime,
@@ -88,6 +92,7 @@ export function SettingsDialog({ open, onClose, initialSection }: SettingsDialog
     mentionKeywords,
     themeName,
     remoteEnabled,
+    mcpEnabled,
     usageAlertPercent,
     kerjaanReminderEnabled,
     kerjaanReminderTime,
@@ -205,6 +210,7 @@ export function SettingsDialog({ open, onClose, initialSection }: SettingsDialog
                 ["behavior", "Behavior"],
                 ["mailbox", "Mailbox"],
                 ["remote", "Remote (phone)"],
+                ["mcp", "MCP Server"],
                 ["ai", "AI Providers"],
                 ["advanced", "Advanced"],
               ] as const
@@ -468,6 +474,13 @@ export function SettingsDialog({ open, onClose, initialSection }: SettingsDialog
                   </p>
                 </div>
               </div>
+            )}
+
+            {section === "mcp" && (
+              <McpServerSection
+                enabled={draft.mcpEnabled}
+                onToggle={(v) => update("mcpEnabled", v)}
+              />
             )}
 
             {section === "ai" && <AiProvidersSection />}

@@ -40,6 +40,7 @@ import {
 import type { MentionEvent } from "@/lib/tauri";
 import { setMentionKeywords } from "@/lib/tauri";
 import { useBrowserStore } from "@/stores/browserStore";
+import { isWebUrl } from "@/lib/mcp";
 import { useRemoteSync } from "@/hooks/useRemoteSync";
 import { usePlanUsageAlerts } from "@/hooks/usePlanUsageAlerts";
 import { useKerjaanReminder } from "@/hooks/useKerjaanReminder";
@@ -312,6 +313,16 @@ export default function App() {
     })();
     return () => {
       unlisten?.();
+    };
+  }, []);
+
+  // MCP `open_browser` tool (mcp.rs) → show the URL in the browser pane.
+  useEffect(() => {
+    const unlisten = listen<string>("mcp-open-browser", (event) => {
+      if (isWebUrl(event.payload)) useBrowserStore.getState().open(event.payload);
+    });
+    return () => {
+      void unlisten.then((un) => un());
     };
   }, []);
 
