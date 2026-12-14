@@ -26,6 +26,8 @@ import {
   type GitFile,
 } from "@/lib/tauri";
 import { cn } from "@/lib/utils";
+import { DiffViewer, type DiffTarget } from "./DiffViewer";
+import { WorktreeSection } from "./WorktreeSection";
 
 /** Files whose index (staged) side has a change. */
 const isStaged = (f: GitFile) => f.x !== "." && f.x !== "?";
@@ -75,6 +77,7 @@ export function SourceControlPanel() {
   const [busy, setBusy] = useState(false);
   const [aiBusy, setAiBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
+  const [diff, setDiff] = useState<DiffTarget | null>(null);
 
   const { data: status, isFetching } = useQuery({
     queryKey: ["git-status", cwd],
@@ -169,6 +172,10 @@ export function SourceControlPanel() {
   const staged = files.filter(isStaged);
   const unstaged = files.filter(isUnstaged);
   const hasStaged = staged.length > 0;
+  const diffFiles: DiffTarget[] = [
+    ...staged.map((f) => ({ path: f.path, staged: true })),
+    ...unstaged.map((f) => ({ path: f.path, staged: false })),
+  ];
 
   const repoName = baseName(status.repoRoot);
 
@@ -279,6 +286,7 @@ export function SourceControlPanel() {
             files={staged}
             side="staged"
             onAct={(p) => run(() => gitUnstage(cwd, [p]))}
+            onOpen={(p) => setDiff({ path: p, staged: true })}
             actIcon={Minus}
             actTitle="Unstage"
           />
@@ -291,6 +299,7 @@ export function SourceControlPanel() {
             files={unstaged}
             side="unstaged"
             onAct={(p) => run(() => gitStage(cwd, [p]))}
+            onOpen={(p) => setDiff({ path: p, staged: false })}
             actIcon={Plus}
             actTitle="Stage"
           />
@@ -301,6 +310,15 @@ export function SourceControlPanel() {
           </p>
         )}
       </div>
+
+      <WorktreeSection cwd={cwd} />
+      <DiffViewer
+        cwd={cwd}
+        files={diffFiles}
+        selected={diff}
+        onSelect={setDiff}
+        onClose={() => setDiff(null)}
+      />
     </aside>
   );
 }
@@ -332,7 +350,7 @@ function ToolbarBtn({
 }
 
 function FileGroup({
-  title, count, action, files, side, onAct, actIcon: ActIcon, actTitle,
+  title, count, action, files, side, onAct, onOpen, actIcon: ActIcon, actTitle,
 }: {
   title: string;
   count: number;
@@ -340,6 +358,7 @@ function FileGroup({
   files: GitFile[];
   side: "staged" | "unstaged";
   onAct: (path: string) => void;
+  onOpen: (path: string) => void;
   actIcon: typeof Plus;
   actTitle: string;
 }) {
@@ -366,10 +385,15 @@ function FileGroup({
               key={`${side}-${f.path}`}
               className="group flex items-center gap-2 px-3 py-1 font-mono text-xs hover:bg-accent/40"
             >
-              <span className="truncate text-foreground" title={f.path}>
-                {baseName(f.path)}
-              </span>
-              <span className="truncate text-[10px] text-muted-foreground/60">{dirName(f.path)}</span>
+              <button
+                type="button"
+                onClick={() => onOpen(f.path)}
+                title={`Show diff: ${f.path}`}
+                className="flex min-w-0 items-center gap-2 text-left"
+              >
+                <span className="truncate text-foreground">{baseName(f.path)}</span>
+                <span className="truncate text-[10px] text-muted-foreground/60">{dirName(f.path)}</span>
+              </button>
               <span className="ml-auto flex items-center gap-1">
                 <button
                   type="button"

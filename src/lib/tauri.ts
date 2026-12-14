@@ -437,6 +437,37 @@ export async function gitGenerateCommitMessage(cwd: string): Promise<string> {
   return invoke<string>("git_generate_commit_message", { cwd });
 }
 
+export interface GitWorktree {
+  /** As git prints it (forward slashes, also on Windows). */
+  path: string;
+  head: string;
+  /** Short branch name; null when detached or bare. */
+  branch: string | null;
+  isMain: boolean;
+  bare: boolean;
+  detached: boolean;
+  locked: boolean;
+  prunable: boolean;
+}
+
+export async function gitWorktreeList(cwd: string): Promise<GitWorktree[]> {
+  return invoke<GitWorktree[]>("git_worktree_list", { cwd });
+}
+
+/** New branch `branch` from HEAD in `<repoParent>/<repoName>.worktrees/<slug>`; returns its path. */
+export async function gitWorktreeAdd(cwd: string, branch: string): Promise<string> {
+  return invoke<string>("git_worktree_add", { cwd, branch });
+}
+
+export async function gitWorktreeRemove(cwd: string, path: string, force: boolean): Promise<void> {
+  return invoke<void>("git_worktree_remove", { cwd, path, force });
+}
+
+/** Unified diff of one changed file (untracked = all-added). */
+export async function gitDiffFile(cwd: string, path: string, staged: boolean): Promise<string> {
+  return invoke<string>("git_diff_file", { cwd, path, staged });
+}
+
 // ---- Native browser webview ----
 
 export interface BrowserBounds {
