@@ -20,17 +20,30 @@ import { cn } from "@/lib/utils";
 import { useSettingsStore } from "@/stores/settingsStore";
 import { THEMES } from "@/lib/themes";
 import { useOverlay } from "@/hooks/useOverlay";
+import { AiProvidersSection } from "./AiProvidersSection";
+
+export type SettingsSection =
+  | "appearance"
+  | "behavior"
+  | "mailbox"
+  | "remote"
+  | "ai"
+  | "advanced";
 
 interface SettingsDialogProps {
   open: boolean;
   onClose: () => void;
+  /** Section to show when the dialog opens (e.g. the chat's "add provider" link). */
+  initialSection?: SettingsSection | null;
 }
 
-type Section = "appearance" | "behavior" | "mailbox" | "remote" | "advanced";
-
-export function SettingsDialog({ open, onClose }: SettingsDialogProps) {
+export function SettingsDialog({ open, onClose, initialSection }: SettingsDialogProps) {
   useOverlay(open);
-  const [section, setSection] = useState<Section>("appearance");
+  const [section, setSection] = useState<SettingsSection>("appearance");
+
+  useEffect(() => {
+    if (open && initialSection) setSection(initialSection);
+  }, [open, initialSection]);
   const [draft, setDraft] = useState<Settings | null>(null);
   const [dirty, setDirty] = useState(false);
   const [saving, setSaving] = useState(false);
@@ -192,6 +205,7 @@ export function SettingsDialog({ open, onClose }: SettingsDialogProps) {
                 ["behavior", "Behavior"],
                 ["mailbox", "Mailbox"],
                 ["remote", "Remote (phone)"],
+                ["ai", "AI Providers"],
                 ["advanced", "Advanced"],
               ] as const
             ).map(([id, label]) => (
@@ -455,6 +469,8 @@ export function SettingsDialog({ open, onClose }: SettingsDialogProps) {
                 </div>
               </div>
             )}
+
+            {section === "ai" && <AiProvidersSection />}
 
             {section === "advanced" && (
               <div className="flex flex-col gap-4">

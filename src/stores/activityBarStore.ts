@@ -11,6 +11,11 @@ interface ActivityBarStore {
   kerjaanOpen: boolean;
   toggleKerjaan: () => void;
   setKerjaan: (v: boolean) => void;
+  // AI chat: same kind of overlay over the main area. The two are mutually
+  // exclusive — opening one closes the other, never two stacked full-screen.
+  chatOpen: boolean;
+  toggleChat: () => void;
+  setChat: (v: boolean) => void;
 }
 
 // ponytail: not persisted. Kerjaan always starts closed after a restart — zero
@@ -20,6 +25,10 @@ export const useActivityBarStore = create<ActivityBarStore>((set) => ({
   activeView: "tabs",
   setView: (v) => set({ activeView: v }),
   kerjaanOpen: false,
-  toggleKerjaan: () => set((s) => ({ kerjaanOpen: !s.kerjaanOpen })),
-  setKerjaan: (v) => set({ kerjaanOpen: v }),
+  toggleKerjaan: () =>
+    set((s) => ({ kerjaanOpen: !s.kerjaanOpen, chatOpen: false })),
+  setKerjaan: (v) => set((s) => ({ kerjaanOpen: v, chatOpen: v ? false : s.chatOpen })),
+  chatOpen: false,
+  toggleChat: () => set((s) => ({ chatOpen: !s.chatOpen, kerjaanOpen: false })),
+  setChat: (v) => set((s) => ({ chatOpen: v, kerjaanOpen: v ? false : s.kerjaanOpen })),
 }));

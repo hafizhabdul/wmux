@@ -5,6 +5,7 @@ import { ActivityBar } from "@/components/sidebar/ActivityBar";
 import { SourceControlPanel } from "@/components/scm/SourceControlPanel";
 import { LoungePanel } from "@/components/lounge/LoungePanel";
 import { KerjaanView } from "@/components/kerjaan/KerjaanView";
+import { ChatView } from "@/components/chat/ChatView";
 import { useActivityBarStore } from "@/stores/activityBarStore";
 import { PaneTree } from "@/components/terminal/PaneTree";
 import { disposeTerminal, getTerminal } from "@/components/terminal/Terminal";
@@ -14,7 +15,7 @@ import { CommandPalette } from "@/components/palette/CommandPalette";
 import { BrowserPane } from "@/components/browser/BrowserPane";
 import { MailboxPanel } from "@/components/mailbox/MailboxPanel";
 import { CostDetailModal } from "@/components/cost/CostWidget";
-import { SettingsDialog } from "@/components/settings/SettingsDialog";
+import { SettingsDialog, type SettingsSection } from "@/components/settings/SettingsDialog";
 import { SshConnectDialog } from "@/components/ssh/SshConnectDialog";
 import { ShortcutsHelp } from "@/components/help/ShortcutsHelp";
 import {
@@ -55,10 +56,12 @@ export default function App() {
   const [mailboxOpen, setMailboxOpen] = useState(false);
   const [costOpen, setCostOpen] = useState(false);
   const [settingsOpen, setSettingsOpen] = useState(false);
+  const [settingsSection, setSettingsSection] = useState<SettingsSection | null>(null);
   const [sshOpen, setSshOpen] = useState(false);
   const [helpOpen, setHelpOpen] = useState(false);
   const activeView = useActivityBarStore((s) => s.activeView);
   const kerjaanOpen = useActivityBarStore((s) => s.kerjaanOpen);
+  const chatOpen = useActivityBarStore((s) => s.chatOpen);
 
   // Push tab/agent-state snapshots to the backend remote server (phone view).
   useRemoteSync();
@@ -355,6 +358,15 @@ export default function App() {
         return; // terminal re-focus is handled by its own effect below
       }
 
+      // Ctrl+Shift+A — toggle the AI chat overlay. Same shape as Kerjaan, and
+      // likewise MUST stay above the blanket return below.
+      if (e.ctrlKey && e.shiftKey && (e.key === "A" || e.key === "a")) {
+        e.preventDefault();
+        e.stopPropagation();
+        useActivityBarStore.getState().toggleChat();
+        return;
+      }
+
       // Kerjaan covers the main area: every terminal shortcut below is
       // irrelevant, and Ctrl+D / Ctrl+0 / Ctrl+± belong to the Excalidraw
       // canvas. Let everything through.
@@ -371,7 +383,10 @@ export default function App() {
       // MUST stay AFTER the Ctrl+Shift+T block above, else Kerjaan can never be
       // closed from the keyboard. Ceiling: if some global shortcut really must
       // live inside Kerjaan, turn this into an allowlist.
-      if (useActivityBarStore.getState().kerjaanOpen) return;
+      // The AI chat overlay gets the same treatment: its composer is a text
+      // field, and Ctrl+D / Ctrl+Tab must not split or switch hidden panes.
+      const bar = useActivityBarStore.getState();
+      if (bar.kerjaanOpen || bar.chatOpen) return;
 
       // Ctrl+Tab / Ctrl+Shift+Tab — switch tab
       if (e.ctrlKey && e.key === "Tab") {
@@ -462,7 +477,12 @@ export default function App() {
     };
     const onOpenMailbox = () => setMailboxOpen(true);
     const onOpenCost = () => setCostOpen(true);
-    const onOpenSettings = () => setSettingsOpen(true);
+    // `detail` may name a section, e.g. "ai" from the chat's empty state.
+    const onOpenSettings = (e: Event) => {
+      const detail = (e as CustomEvent<unknown>).detail;
+      setSettingsSection(detail === "ai" ? "ai" : null);
+      setSettingsOpen(true);
+    };
     const onOpenSsh = () => setSshOpen(true);
     const onOpenHelp = () => setHelpOpen(true);
     // Suppress the native WebView2 right-click menu (Back/Refresh/Print/
@@ -493,14 +513,17 @@ export default function App() {
   // a branch inside the Ctrl+Shift+T block: closing via the ActivityBar toggle
   // (the primary surface) never goes through the keyboard handler, so the
   // terminal would come back visible but dead until clicked.
-  const prevKerjaanRef = useRef(kerjaanOpen);
+  // Tracks "any main-area overlay" (Kerjaan or AI chat), so switching from one
+  // straight to the other does not steal focus from the one that just opened.
+  const overlayOpen = kerjaanOpen || chatOpen;
+  const prevOverlayRef = useRef(overlayOpen);
   useEffect(() => {
-    const prev = prevKerjaanRef.current;
-    prevKerjaanRef.current = kerjaanOpen;
-    if (!prev || kerjaanOpen) return; // only on true -> false
+    const prev = prevOverlayRef.current;
+    prevOverlayRef.current = overlayOpen;
+    if (!prev || overlayOpen) return; // only on true -> false
     const uid = useTerminalStore.getState().activeUiId;
     if (uid) getTerminal(uid)?.xterm.focus();
-  }, [kerjaanOpen]);
+  }, [overlayOpen]);
 
   const browserVisible = useBrowserStore((s) => s.visible);
 
@@ -562,7 +585,11 @@ export default function App() {
       />
       <SettingsDialog
         open={settingsOpen}
-        onClose={() => setSettingsOpen(false)}
+        onClose={() => {
+          setSettingsOpen(false);
+          setSettingsSection(null);
+        }}
+        initialSection={settingsSection}
       />
       <SshConnectDialog
         open={sshOpen}
@@ -602,6 +629,7 @@ export default function App() {
             instead of the effect body, so browserHide() never fires and the
             native webview keeps painting on top of Kerjaan. */}
         {kerjaanOpen && <KerjaanView />}
+        {chatOpen && <ChatView />}
       </div>
     </main>
   );

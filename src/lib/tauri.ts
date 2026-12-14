@@ -1,4 +1,5 @@
 import { invoke, Channel } from "@tauri-apps/api/core";
+import type { Chat, LlmUsage, WireMessage } from "@/lib/llm";
 
 export type PtyEvent =
   | { type: "output"; data: number[] }
@@ -505,4 +506,91 @@ export async function saveBoard(id: string, json: string): Promise<void> {
 
 export async function deleteBoard(id: string): Promise<void> {
   return queueBoard(id, () => invoke<void>("delete_board", { id }));
+}
+
+// ---- AI chat (bring-your-own-key, OpenAI-compatible) ----
+
+export interface LlmProvider {
+  id: string;
+  name: string;
+  baseUrl: string;
+  defaultModel: string;
+}
+
+/** The API key itself never comes back from Rust — only whether one is stored. */
+export interface LlmProviderInfo extends LlmProvider {
+  hasKey: boolean;
+}
+
+export type LlmEvent =
+  | { type: "delta"; text: string }
+  | { type: "reasoning"; text: string }
+  | { type: "done"; usage: LlmUsage | null }
+  | { type: "error"; message: string };
+
+export interface ChatMeta {
+  id: string;
+  title: string;
+  updatedAt: number;
+}
+
+export async function llmListProviders(): Promise<LlmProviderInfo[]> {
+  return invoke<LlmProviderInfo[]>("llm_list_providers");
+}
+
+/** apiKey: null = keep the stored key, "" = delete it, else store it. */
+export async function llmSaveProvider(
+  provider: LlmProvider,
+  apiKey: string | null,
+): Promise<void> {
+  return invoke<void>("llm_save_provider", { provider, apiKey });
+}
+
+export async function llmDeleteProvider(id: string): Promise<void> {
+  return invoke<void>("llm_delete_provider", { id });
+}
+
+export async function llmListModels(providerId: string): Promise<string[]> {
+  return invoke<string[]>("llm_list_models", { providerId });
+}
+
+/**
+ * Resolves when the stream is over (done, error or cancelled). Failures arrive
+ * as `error` events, not as a rejection.
+ */
+export async function llmChat(
+  args: {
+    streamId: string;
+    providerId: string;
+    model: string;
+    messages: WireMessage[];
+    temperature: number | null;
+    maxTokens: number | null;
+  },
+  onEvent: (e: LlmEvent) => void,
+): Promise<void> {
+  const channel = new Channel<LlmEvent>();
+  channel.onmessage = onEvent;
+  return invoke<void>("llm_chat", { ...args, onEvent: channel });
+}
+
+export async function llmCancel(streamId: string): Promise<void> {
+  return invoke<void>("llm_cancel", { streamId });
+}
+
+export async function llmListChats(): Promise<ChatMeta[]> {
+  return invoke<ChatMeta[]>("llm_list_chats");
+}
+
+/** null = no such chat. Rejects on a read error — never treat that as empty. */
+export async function llmLoadChat(id: string): Promise<Chat | null> {
+  return invoke<Chat | null>("llm_load_chat", { id });
+}
+
+export async function llmSaveChat(chat: Chat): Promise<void> {
+  return invoke<void>("llm_save_chat", { id: chat.id, chat });
+}
+
+export async function llmDeleteChat(id: string): Promise<void> {
+  return invoke<void>("llm_delete_chat", { id });
 }

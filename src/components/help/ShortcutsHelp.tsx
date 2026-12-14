@@ -47,6 +47,11 @@ const GROUPS: Group[] = [
     label: "Panels",
     shortcuts: [
       { keys: ["Ctrl", "Shift", "T"], action: "Toggle Kerjaan (task kantor)" },
+      {
+        keys: ["Ctrl", "Shift", "A"],
+        action: "Toggle AI Chat (your own API key, any OpenAI-compatible model)",
+        note: "In the composer: Enter sends, Shift+Enter adds a new line",
+      },
       { keys: ["Ctrl", "Shift", "M"], action: "Open Mailbox (cross-agent channels)" },
       { keys: ["Ctrl", ","], action: "Open Settings" },
       { keys: ["Ctrl", "?"], action: "Open this shortcuts help" },

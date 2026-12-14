@@ -1,4 +1,4 @@
-import { PanelLeft, GitBranch, Coffee, ListTodo } from "lucide-react";
+import { PanelLeft, GitBranch, Coffee, ListTodo, Sparkles } from "lucide-react";
 import { useActivityBarStore, type ActivityView } from "@/stores/activityBarStore";
 import { cn } from "@/lib/utils";
 
@@ -13,6 +13,8 @@ export function ActivityBar() {
   const setView = useActivityBarStore((s) => s.setView);
   const kerjaanOpen = useActivityBarStore((s) => s.kerjaanOpen);
   const toggleKerjaan = useActivityBarStore((s) => s.toggleKerjaan);
+  const chatOpen = useActivityBarStore((s) => s.chatOpen);
+  const toggleChat = useActivityBarStore((s) => s.toggleChat);
 
   return (
     <nav className="flex h-full w-12 shrink-0 flex-col items-center gap-1 border-r border-border bg-card/60 py-2">
@@ -56,6 +58,20 @@ export function ActivityBar() {
         )}
       >
         <ListTodo className="size-5" />
+      </button>
+      {/* AI chat: the same kind of overlay toggle as Kerjaan, same marker. */}
+      <button
+        type="button"
+        onClick={toggleChat}
+        title="AI Chat (Ctrl+Shift+A)"
+        aria-label="AI Chat"
+        aria-pressed={chatOpen}
+        className={cn(
+          "flex size-10 items-center justify-center rounded text-muted-foreground transition-colors hover:text-foreground",
+          chatOpen && "bg-accent text-foreground",
+        )}
+      >
+        <Sparkles className="size-5" />
       </button>
     </nav>
   );

@@ -4,6 +4,7 @@ pub mod browser;
 pub mod commands;
 pub mod cost;
 pub mod git;
+pub mod llm;
 pub mod mailbox;
 pub mod mention;
 pub mod metadata;
@@ -27,6 +28,8 @@ pub struct AppState {
     pub mention_watcher: Arc<MentionWatcher>,
     pub remote: Arc<remote::RemoteState>,
     pub browser_open: Arc<AtomicBool>,
+    /// In-flight AI chat streams: stream id -> cancel signal (llm.rs).
+    pub llm_streams: Arc<DashMap<String, Arc<tokio::sync::Notify>>>,
 }
 
 #[cfg_attr(mobile, tauri::mobile_entry_point)]
@@ -123,6 +126,16 @@ pub fn run() {
             boards::load_board,
             boards::save_board,
             boards::delete_board,
+            llm::llm_list_providers,
+            llm::llm_save_provider,
+            llm::llm_delete_provider,
+            llm::llm_list_models,
+            llm::llm_chat,
+            llm::llm_cancel,
+            llm::llm_list_chats,
+            llm::llm_load_chat,
+            llm::llm_save_chat,
+            llm::llm_delete_chat,
             mailbox::mailbox_send,
             mailbox::mailbox_list_channels,
             mailbox::mailbox_history,

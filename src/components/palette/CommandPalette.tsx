@@ -18,6 +18,7 @@ import {
   Camera,
   Coffee,
   ListTodo,
+  Sparkles,
 } from "lucide-react";
 import { useTerminalStore } from "@/stores/terminalStore";
 import { useBrowserStore } from "@/stores/browserStore";
@@ -276,6 +277,17 @@ export function CommandPalette() {
               onSelect={() =>
                 runAndClose(() => {
                   useActivityBarStore.getState().setKerjaan(true);
+                })
+              }
+            />
+            <PaletteItem
+              value="ai chat llm openrouter openai groq deepseek ollama lm studio model gpt ask"
+              icon={<Sparkles className="size-3.5" />}
+              label="Open AI Chat"
+              shortcut="Ctrl+Shift+A"
+              onSelect={() =>
+                runAndClose(() => {
+                  useActivityBarStore.getState().setChat(true);
                 })
               }
             />
